@@ -27,7 +27,9 @@ export default function TopBar({ view, connected, deviceInfo }) {
 
         {deviceInfo?.model && (
           <div className={s.deviceChip}>
-            <span>📱</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="13" height="13">
+              <rect x="5" y="2" width="14" height="20" rx="3"/>
+            </svg>
             <span>{deviceInfo.model}</span>
           </div>
         )}

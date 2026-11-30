@@ -101,13 +101,26 @@ export default function IpaBuilder() {
               onClick={startBuild}
               disabled={building || isRunning}
             >
-              {building ? '⏳ Enviando...' : isRunning ? '⚙ Compilando...' : '🔨 Iniciar build'}
+              {building || isRunning
+                ? <><span className={s.spinner} /> {building ? 'Enviando...' : 'Compilando...'}</>
+                : <>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    </svg>
+                    Iniciar build
+                  </>
+              }
             </button>
-            <button className="btn btn-ghost btn-sm" onClick={fetchStatus}>↻ Actualizar estado</button>
+            <button className="btn btn-ghost btn-sm" onClick={fetchStatus}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 0 0 4.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15"/>
+              </svg>
+              Actualizar estado
+            </button>
           </div>
 
           {msg && <div className={s.msgOk}>{msg}</div>}
-          {error && <div className={s.msgErr}>⚠ {error}</div>}
+          {error && <div className={s.msgErr}>{error}</div>}
         </div>
 
         {/* Current run info */}
@@ -135,14 +148,14 @@ export default function IpaBuilder() {
 
             {isDone && (
               <div className={s.downloadSection}>
-                <div className={s.downloadTitle}>✅ Build listo — descarga tu IPA</div>
+                <div className={s.downloadTitle}>Build listo — descarga tu IPA</div>
                 <a
                   className={s.downloadBtn}
                   href={run.artifacts_url}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  ⬇ Ir a descargar Poisonios-IPA
+                  Descargar Poisonios-IPA
                 </a>
                 <div className={s.altNote}>
                   En GitHub: descarga el artifact → descomprímelo → obtienes <code>Poisonios.ipa</code>
