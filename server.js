@@ -5,6 +5,16 @@ import { networkInterfaces } from 'os'
 import { fileURLToPath } from 'url'
 import { dirname, join } from 'path'
 import { spawn } from 'child_process'
+import { readFileSync, existsSync } from 'fs'
+
+// Load .env manually (no dotenv dependency needed)
+const envPath = join(dirname(fileURLToPath(import.meta.url)), '.env')
+if (existsSync(envPath)) {
+  readFileSync(envPath, 'utf8').split('\n').forEach(line => {
+    const [k, ...v] = line.split('=')
+    if (k && v.length) process.env[k.trim()] = v.join('=').trim()
+  })
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -41,53 +51,74 @@ app.get('/api/interfaces', (_, res) => {
   res.json({ ips: getLocalIPs(), port: PORT })
 })
 
-// ---- EAS Build via SSE ----
-let buildProcess = null
-const buildClients = new Set()
+// ---- GitHub Actions Build ----
+const GH_TOKEN = process.env.GITHUB_TOKEN
+const GH_REPO = process.env.GITHUB_REPO || 'eucash01/poisonios'
+const GH_WORKFLOW = 'build-ios.yml'
 
-app.get('/api/build/stream', (req, res) => {
-  res.setHeader('Content-Type', 'text/event-stream')
-  res.setHeader('Cache-Control', 'no-cache')
-  res.setHeader('Connection', 'keep-alive')
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.flushHeaders()
-  buildClients.add(res)
-  req.on('close', () => buildClients.delete(res))
-})
-
-function sendBuildEvent(data) {
-  const msg = `data: ${JSON.stringify(data)}\n\n`
-  for (const client of buildClients) client.write(msg)
+async function ghFetch(path, opts = {}) {
+  const { default: fetch } = await import('node-fetch').catch(() => ({ default: globalThis.fetch }))
+  const fetchFn = fetch || globalThis.fetch
+  return fetchFn(`https://api.github.com${path}`, {
+    ...opts,
+    headers: {
+      Authorization: `Bearer ${GH_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json',
+      ...(opts.headers || {})
+    }
+  })
 }
 
-app.post('/api/build/start', (req, res) => {
-  if (buildProcess) return res.status(409).json({ error: 'Build ya en progreso' })
-  const profile = req.body?.profile || 'preview'
-  const mobileDir = join(__dirname, 'mobile-app')
-
-  res.json({ ok: true, profile })
-
-  buildProcess = spawn('npx', ['eas', 'build', '--platform', 'ios', '--profile', profile, '--non-interactive'], {
-    cwd: mobileDir, shell: true
-  })
-
-  buildProcess.stdout.on('data', d => {
-    const lines = d.toString().split('\n').filter(Boolean)
-    lines.forEach(line => {
-      sendBuildEvent({ type: 'log', msg: line })
-      const urlMatch = line.match(/https?:\/\/expo\.dev\/artifacts\/[^\s]+/)
-      if (urlMatch) sendBuildEvent({ type: 'success', url: urlMatch[0] })
+app.post('/api/build/start', async (req, res) => {
+  if (!GH_TOKEN) return res.status(500).json({ error: 'GITHUB_TOKEN no configurado en .env' })
+  try {
+    const r = await ghFetch(`/repos/${GH_REPO}/actions/workflows/${GH_WORKFLOW}/dispatches`, {
+      method: 'POST',
+      body: JSON.stringify({ ref: 'main' })
     })
-  })
+    if (r.status === 204) {
+      res.json({ ok: true, msg: 'Build iniciado en GitHub Actions (~20 min)' })
+    } else {
+      const txt = await r.text()
+      res.status(r.status).json({ error: txt })
+    }
+  } catch (e) {
+    res.status(500).json({ error: e.message })
+  }
+})
 
-  buildProcess.stderr.on('data', d => {
-    d.toString().split('\n').filter(Boolean).forEach(line => sendBuildEvent({ type: 'log', msg: line }))
-  })
+app.get('/api/build/status', async (req, res) => {
+  if (!GH_TOKEN) return res.status(500).json({ error: 'GITHUB_TOKEN no configurado' })
+  try {
+    const r = await ghFetch(`/repos/${GH_REPO}/actions/workflows/${GH_WORKFLOW}/runs?per_page=1`)
+    const data = await r.json()
+    const run = data.workflow_runs?.[0]
+    if (!run) return res.json({ status: 'none' })
+    res.json({
+      status: run.status,
+      conclusion: run.conclusion,
+      run_id: run.id,
+      url: run.html_url,
+      created_at: run.created_at,
+      artifacts_url: `https://github.com/${GH_REPO}/actions/runs/${run.id}`
+    })
+  } catch (e) {
+    res.status(500).json({ error: e.message })
+  }
+})
 
-  buildProcess.on('close', code => {
-    if (code !== 0) sendBuildEvent({ type: 'error', msg: `Build terminó con código ${code}` })
-    buildProcess = null
-  })
+app.get('/api/build/artifacts', async (req, res) => {
+  const { run_id } = req.query
+  if (!run_id || !GH_TOKEN) return res.status(400).json({ error: 'run_id requerido' })
+  try {
+    const r = await ghFetch(`/repos/${GH_REPO}/actions/runs/${run_id}/artifacts`)
+    const data = await r.json()
+    res.json(data.artifacts || [])
+  } catch (e) {
+    res.status(500).json({ error: e.message })
+  }
 })
 
 io.on('connection', socket => {

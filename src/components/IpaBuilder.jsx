@@ -1,187 +1,169 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import s from './IpaBuilder.module.css'
 
-const CMD_DIR  = 'cd mobile-app'
-const CMD_LOGIN = 'npx eas login'
-const CMD_BUILD = 'eas build --platform ios --profile preview'
+const POLL_MS = 8000
 
-function CopyCmd({ cmd }) {
-  const [ok, setOk] = useState(false)
-  const copy = async () => {
-    await navigator.clipboard.writeText(cmd)
-    setOk(true)
-    setTimeout(() => setOk(false), 1800)
+const STATUS_LABEL = {
+  none: 'Sin builds',
+  queued: 'En cola...',
+  in_progress: 'Compilando en GitHub...',
+  completed: null,
+  idle: 'En espera',
+}
+
+const CONCLUSION_LABEL = {
+  success: '✓ Build completado',
+  failure: '✗ Build falló',
+  cancelled: '— Cancelado',
+}
+
+function StatusChip({ status, conclusion }) {
+  if (status === 'completed') {
+    const color = conclusion === 'success' ? 'var(--green)' : 'var(--red)'
+    return <div className={s.statusChip} style={{ color }}>{CONCLUSION_LABEL[conclusion] || conclusion}</div>
   }
+  const color = status === 'in_progress' || status === 'queued' ? 'var(--amber)' : 'var(--text-muted)'
   return (
-    <div className={s.cmdRow}>
-      <code className={s.cmdCode}>$ {cmd}</code>
-      <button className={`btn btn-ghost btn-sm ${s.cmdCopy}`} onClick={copy}>
-        {ok ? '✓' : 'Copiar'}
-      </button>
+    <div className={s.statusChip} style={{ color }}>
+      {(status === 'in_progress' || status === 'queued') && <span className={s.spinner} />}
+      {STATUS_LABEL[status] || status}
     </div>
   )
 }
 
 export default function IpaBuilder() {
-  const [profile, setProfile] = useState('preview')
-  const [buildStatus, setBuildStatus] = useState('idle')
-  const [buildLogs, setBuildLogs] = useState([])
-  const [buildUrl, setBuildUrl] = useState(null)
-  const [authError, setAuthError] = useState(false)
-  const logRef = useRef(null)
+  const [run, setRun] = useState(null)
+  const [building, setBuilding] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const [error, setError] = useState(null)
+  const pollRef = useRef(null)
+
+  const fetchStatus = useCallback(async () => {
+    try {
+      const r = await fetch('/api/build/status')
+      const data = await r.json()
+      setRun(data)
+      return data
+    } catch { return null }
+  }, [])
 
   useEffect(() => {
-    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight
-  }, [buildLogs])
-
-  const copyUrl = async (key, url) => {
-    await navigator.clipboard.writeText(url)
-    setCopied(key)
-    setTimeout(() => setCopied(null), 1800)
-  }
+    fetchStatus()
+    pollRef.current = setInterval(async () => {
+      const data = await fetchStatus()
+      if (data?.status === 'completed' || data?.status === 'none') {
+        clearInterval(pollRef.current)
+      }
+    }, POLL_MS)
+    return () => clearInterval(pollRef.current)
+  }, [fetchStatus])
 
   const startBuild = async () => {
-    setBuildStatus('running')
-    setBuildLogs([])
-    setBuildUrl(null)
-    setAuthError(false)
+    setBuilding(true)
+    setError(null)
+    setMsg(null)
     try {
-      const res = await fetch('/api/build/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile })
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Error al iniciar build')
-      setBuildLogs(l => [...l, { type: 'ok', msg: `Build iniciado (${profile})` }])
+      const r = await fetch('/api/build/start', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+      const data = await r.json()
+      if (!r.ok) throw new Error(data.error || 'Error')
+      setMsg('Build enviado a GitHub Actions. Puede tardar ~20 min.')
+      clearInterval(pollRef.current)
+      pollRef.current = setInterval(async () => {
+        const d = await fetchStatus()
+        if (d?.status === 'completed') clearInterval(pollRef.current)
+      }, POLL_MS)
+      setTimeout(fetchStatus, 3000)
     } catch (e) {
-      setBuildStatus('error')
-      setBuildLogs(l => [...l, { type: 'err', msg: e.message }])
+      setError(e.message)
+    } finally {
+      setBuilding(false)
     }
   }
 
-  useEffect(() => {
-    if (buildStatus !== 'running') return
-    const es = new EventSource('/api/build/stream')
-    es.onmessage = (e) => {
-      const data = JSON.parse(e.data)
-      if (data.type === 'log') {
-        setBuildLogs(l => [...l, { type: 'log', msg: data.msg }])
-        if (data.msg.includes('eas login') || data.msg.includes('user account is required')) {
-          setAuthError(true)
-        }
-      }
-      if (data.type === 'success') {
-        setBuildStatus('success')
-        setBuildUrl(data.url)
-        setBuildLogs(l => [...l, { type: 'ok', msg: '✓ Build completado' }])
-        es.close()
-      }
-      if (data.type === 'error') {
-        setBuildStatus('error')
-        setBuildLogs(l => [...l, { type: 'err', msg: data.msg }])
-        es.close()
-      }
-    }
-    es.onerror = () => es.close()
-    return () => es.close()
-  }, [buildStatus])
-
-  const statusColor = { idle: 'var(--text-muted)', running: 'var(--amber)', success: 'var(--green)', error: 'var(--red)' }
-  const statusLabel = { idle: 'En espera', running: '⚙ Compilando...', success: '✓ Listo', error: '✗ Error' }
+  const isRunning = run?.status === 'in_progress' || run?.status === 'queued'
+  const isDone = run?.status === 'completed' && run?.conclusion === 'success'
 
   return (
     <div className={`card ${s.wrap}`}>
       <div className={s.header}>
-        <div className="card-title" style={{ marginBottom: 0 }}>Generador de .ipa</div>
-        <div className={s.statusChip} style={{ color: statusColor[buildStatus] }}>
-          {buildStatus === 'running' && <span className={s.spinner} />}
-          {statusLabel[buildStatus]}
-        </div>
+        <div className="card-title" style={{ marginBottom: 0 }}>IPA Builder — GitHub Actions</div>
+        {run && <StatusChip status={run.status} conclusion={run.conclusion} />}
       </div>
 
       <div className={s.body}>
 
-        {/* ── STEP 0: Expo login ─────────────────────── */}
+        {/* Build button */}
         <div className={s.section}>
-          <div className={s.sectionLabel}>0. Prerequisito — Login a Expo</div>
-          <div className={s.prereqBox}>
-            <div className={s.prereqText}>
-              Necesitas una cuenta en{' '}
-              <a href="https://expo.dev" target="_blank" rel="noreferrer" className={s.expoLink}>expo.dev</a>
-              {' '}(gratis). Luego corre estos comandos <strong>una sola vez</strong> en tu terminal:
-            </div>
-            <CopyCmd cmd={CMD_DIR} />
-            <CopyCmd cmd={CMD_LOGIN} />
-          </div>
-
-          {authError && (
-            <div className={s.authAlert}>
-              <span className={s.authAlertIcon}>⚠</span>
-              <div>
-                <strong>No estás logueado en Expo.</strong>
-                <br />
-                Abre una terminal, corre <code>cd mobile-app</code> y luego <code>npx eas login</code>, después vuelve a iniciar el build.
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* ── STEP 1: Build ─────────────────────────── */}
-        <div className={s.section}>
-          <div className={s.sectionLabel}>1. Generar .ipa para AltStore</div>
+          <div className={s.sectionLabel}>Compilar app para iPhone (gratis, ~20 min)</div>
           <div className={s.buildRow}>
-            <div className={s.field}>
-              <label className={s.fieldLabel}>Perfil de build</label>
-              <select className={`input ${s.select}`} value={profile} onChange={e => setProfile(e.target.value)}>
-                <option value="preview">Preview (AltStore / Sideloadly)</option>
-                <option value="production">Production (App Store)</option>
-              </select>
-            </div>
             <button
               className={`btn btn-primary ${s.buildBtn}`}
-              onClick={buildStatus === 'running' ? undefined : startBuild}
-              disabled={buildStatus === 'running'}
+              onClick={startBuild}
+              disabled={building || isRunning}
             >
-              {buildStatus === 'running' ? '⚙ Compilando...' : '🔨 Iniciar build'}
+              {building ? '⏳ Enviando...' : isRunning ? '⚙ Compilando...' : '🔨 Iniciar build'}
             </button>
+            <button className="btn btn-ghost btn-sm" onClick={fetchStatus}>↻ Actualizar estado</button>
           </div>
 
-          {buildLogs.length > 0 && (
-            <div className={s.logBox} ref={logRef}>
-              {buildLogs.map((l, i) => (
-                <div key={i} className={`${s.logLine} ${s['log_' + l.type]}`}>
-                  <span className={s.logTime}>{new Date().toLocaleTimeString()}</span>
-                  <span>{l.msg}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {buildUrl && (
-            <a className={s.downloadBtn} href={buildUrl} target="_blank" rel="noreferrer">
-              ⬇ Descargar .ipa
-            </a>
-          )}
+          {msg && <div className={s.msgOk}>{msg}</div>}
+          {error && <div className={s.msgErr}>⚠ {error}</div>}
         </div>
 
-        {/* ── Manual steps ──────────────────────────── */}
-        <div className={s.manualSteps}>
-          <div className={s.manualTitle}>Pasos manuales (alternativa)</div>
-          <div className={s.step}>
-            <div className={s.stepNum}>1</div>
-            <div><div className={s.stepLabel}>Ir a la carpeta del app</div><CopyCmd cmd={CMD_DIR} /></div>
+        {/* Current run info */}
+        {run && run.status !== 'none' && (
+          <div className={s.section}>
+            <div className={s.sectionLabel}>Último build</div>
+            <div className={s.runCard}>
+              <div className={s.runRow}>
+                <span className={s.runLabel}>Estado</span>
+                <StatusChip status={run.status} conclusion={run.conclusion} />
+              </div>
+              {run.created_at && (
+                <div className={s.runRow}>
+                  <span className={s.runLabel}>Iniciado</span>
+                  <span>{new Date(run.created_at).toLocaleString()}</span>
+                </div>
+              )}
+              {run.url && (
+                <div className={s.runRow}>
+                  <span className={s.runLabel}>GitHub</span>
+                  <a href={run.url} target="_blank" rel="noreferrer" className={s.runLink}>Ver build →</a>
+                </div>
+              )}
+            </div>
+
+            {isDone && (
+              <div className={s.downloadSection}>
+                <div className={s.downloadTitle}>✅ Build listo — descarga tu IPA</div>
+                <a
+                  className={s.downloadBtn}
+                  href={run.artifacts_url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  ⬇ Ir a descargar Poisonios-IPA
+                </a>
+                <div className={s.altNote}>
+                  En GitHub: descarga el artifact → descomprímelo → obtienes <code>Poisonios.ipa</code>
+                  <br />
+                  Instala con <strong>AltStore</strong> (firma con tu Apple ID gratis)
+                </div>
+              </div>
+            )}
+
+            {run.status === 'completed' && run.conclusion !== 'success' && (
+              <div className={s.msgErr}>El build falló. Revisa los logs en GitHub para ver el error.</div>
+            )}
           </div>
-          <div className={s.step}>
-            <div className={s.stepNum}>2</div>
-            <div><div className={s.stepLabel}>Login a Expo</div><CopyCmd cmd={CMD_LOGIN} /></div>
-          </div>
-          <div className={s.step}>
-            <div className={s.stepNum}>3</div>
-            <div><div className={s.stepLabel}>Iniciar build .ipa</div><CopyCmd cmd={CMD_BUILD} /></div>
-          </div>
-          <div className={s.altNote}>
-            Después instala el .ipa con <strong>AltStore</strong> o <strong>Sideloadly</strong>
+        )}
+
+        {/* Info box */}
+        <div className={s.infoBox}>
+          <div className={s.infoTitle}>¿Cómo funciona?</div>
+          <div className={s.infoText}>
+            Al presionar "Iniciar build", GitHub compila el app en un Mac gratuito (~20 min).
+            Cuando termina, descargás el <code>.ipa</code> desde GitHub y lo instalás con <strong>AltStore</strong> usando tu Apple ID normal (sin pagar nada).
           </div>
         </div>
 
