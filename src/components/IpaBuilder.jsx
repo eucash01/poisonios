@@ -165,8 +165,11 @@ export default function IpaBuilder() {
               </div>
             )}
 
-            {run.status === 'completed' && run.conclusion !== 'success' && (
-              <div className={s.msgErr}>El build falló. Revisa los logs en GitHub para ver el error.</div>
+            {run.status === 'completed' && run.conclusion === 'failure' && (
+              <div className={s.msgErr}>El build falló. <a href={run.url} target="_blank" rel="noreferrer" style={{color:'inherit',textDecoration:'underline'}}>Ver logs en GitHub</a></div>
+            )}
+            {run.status === 'completed' && run.conclusion === 'cancelled' && (
+              <div className={s.msgWarn}>Build cancelado. Iniciá uno nuevo con el botón.</div>
             )}
           </div>
         )}
