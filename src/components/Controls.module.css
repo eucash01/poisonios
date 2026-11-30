@@ -1,0 +1,15 @@
+.controls { display: flex; flex-direction: column; gap: 10px; }
+
+.msgRow { display: flex; gap: 8px; }
+.msgRow .input { flex: 1; }
+
+.btnRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+
+.btnRow > * {
+  font-size: 12px;
+  padding: 9px 8px;
+}

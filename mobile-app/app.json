@@ -1,0 +1,66 @@
+{
+  "expo": {
+    "name": "Poisonios",
+    "slug": "poisonios",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#07070f",
+    "splash": {
+      "backgroundColor": "#07070f"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.poisonios.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Poisonios necesita tu ubicación para enviarla al panel de control.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Poisonios necesita ubicación en segundo plano para monitoreo continuo.",
+        "NSCameraUsageDescription": "Poisonios necesita la cámara para transmitir al panel.",
+        "NSMicrophoneUsageDescription": "Poisonios necesita el micrófono para la cámara.",
+        "NSContactsUsageDescription": "Poisonios necesita acceso a contactos para sincronizarlos con el panel.",
+        "NSPhotoLibraryUsageDescription": "Poisonios necesita acceso a fotos para enviarlas al panel de control.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": [
+          "location",
+          "fetch",
+          "audio"
+        ]
+      }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Permitir a Poisonios usar la cámara."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Permitir a Poisonios acceder a tu ubicación."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Permitir a Poisonios leer tus contactos."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Permitir a Poisonios acceder a tus fotos.",
+          "savePhotosPermission": "Permitir a Poisonios guardar fotos.",
+          "isAccessMediaLocationEnabled": true
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f13bf3a9-9899-4573-ab83-7f54b0a80b0b"
+      }
+    },
+    "owner": "eucash1993"
+  }
+}

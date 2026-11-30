@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Poisonios">
+  <title>Poisonios</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg: #07070f; --card: #111121; --border: #1c1c30;
+      --purple: #7c3aed; --purple-l: #a78bfa;
+      --green: #22c55e; --text: #e2e2f2; --muted: #64648a;
+    }
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+      padding: env(safe-area-inset-top,20px) 0 env(safe-area-inset-bottom,20px);
+    }
+    header {
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 20px 20px 16px; text-align:center;
+    }
+    h1 { font-size:19px; font-weight:800; color:var(--purple-l); letter-spacing:-.5px; }
+    .pill {
+      display:inline-flex; align-items:center; gap:7px;
+      margin-top:8px; padding:5px 14px; border-radius:99px;
+      background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.25);
+      font-size:12px; font-weight:600; color:var(--green);
+    }
+    .dot { width:7px; height:7px; border-radius:50%; background:var(--green); animation:p 2s infinite; }
+    @keyframes p { 0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)} 70%{box-shadow:0 0 0 7px rgba(34,197,94,0)} 100%{box-shadow:0 0 0 0 rgba(34,197,94,0)} }
+
+    .content { padding:16px; display:flex; flex-direction:column; gap:12px; max-width:420px; margin:0 auto; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; }
+    .card h2 { font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:12px; }
+
+    .btn {
+      width:100%; padding:14px; border:none; border-radius:10px;
+      font-size:15px; font-weight:700; cursor:pointer; margin-bottom:8px;
+      display:flex; align-items:center; justify-content:center; gap:8px;
+      transition:opacity .15s; font-family:inherit;
+    }
+    .btn:last-child { margin-bottom:0; }
+    .btn:active { opacity:.7; }
+    .btn-p { background:var(--purple); color:#fff; }
+    .btn-g { background:#16a34a; color:#fff; }
+
+    .row { display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--border); font-size:13px; }
+    .row:last-child { border-bottom:none; }
+    .rk { color:var(--muted); } .rv { color:var(--text); font-weight:600; }
+
+    #statusBar {
+      text-align:center; padding:10px; font-size:12px;
+      color:var(--muted); background:var(--card); border-radius:10px;
+      border:1px solid var(--border); transition:all .3s;
+    }
+    #statusBar.active { color:var(--green); border-color:rgba(34,197,94,.3); }
+
+    .alert-overlay {
+      display:none; position:fixed; inset:0;
+      background:rgba(7,7,15,.92); backdrop-filter:blur(16px);
+      z-index:999; align-items:center; justify-content:center; padding:24px;
+    }
+    .alert-overlay.show { display:flex; }
+    .alert-box {
+      background:var(--card); border:1px solid rgba(124,58,237,.4);
+      border-radius:20px; padding:32px 24px;
+      text-align:center; max-width:320px; width:100%;
+      animation:pop .3s ease;
+    }
+    @keyframes pop { from{transform:scale(.85);opacity:0} to{transform:scale(1);opacity:1} }
+    .alert-icon { font-size:48px; margin-bottom:12px; }
+    .alert-msg { font-size:18px; font-weight:700; line-height:1.4; margin-bottom:24px; }
+    .alert-ok {
+      background:var(--purple); color:#fff; border:none;
+      border-radius:10px; padding:13px 36px; font-size:15px; font-weight:700; cursor:pointer;
+    }
+
+    video,canvas { display:none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>☠ Poisonios</h1>
+    <div class="pill"><div class="dot"></div><span>Conectado al dashboard</span></div>
+  </header>
+
+  <div class="content">
+    <div id="statusBar">Enviando información al panel...</div>
+
+    <div class="card">
+      <h2>📊 Mi dispositivo</h2>
+      <div class="row"><span class="rk">Modelo</span><span class="rv" id="myModel">—</span></div>
+      <div class="row"><span class="rk">Pantalla</span><span class="rv" id="myScreen">—</span></div>
+      <div class="row"><span class="rk">Red</span><span class="rv" id="myNet">—</span></div>
+      <div class="row"><span class="rk">Batería</span><span class="rv" id="myBat">—</span></div>
+    </div>
+
+    <div class="card">
+      <h2>🕹️ Acciones manuales</h2>
+      <button class="btn btn-p" id="btnLoc">📍 Enviar mi ubicación</button>
+      <button class="btn btn-g" id="btnPhoto">📸 Tomar y enviar foto</button>
+    </div>
+  </div>
+
+  <div class="alert-overlay" id="alertOverlay">
+    <div class="alert-box">
+      <div class="alert-icon">📩</div>
+      <div class="alert-msg" id="alertMsg"></div>
+      <button class="alert-ok" onclick="document.getElementById('alertOverlay').classList.remove('show')">OK</button>
+    </div>
+  </div>
+
+  <video id="vid" autoplay playsinline></video>
+  <canvas id="cvs"></canvas>
+
+  <script>
+    const socket = io({ query: { type: 'mobile' } })
+    const statusBar = document.getElementById('statusBar')
+
+    function status(msg, active = false) {
+      statusBar.textContent = msg
+      statusBar.className = active ? 'active' : ''
+    }
+
+    socket.on('connect', () => {
+      status('Conectado ✓ — enviando info...', true)
+      sendAll()
+    })
+
+    socket.on('disconnect', () => status('Desconectado...'))
+
+    // ---- Auto-enviar todo al conectar ----
+    async function sendAll() {
+      sendInfo()
+      await sendBattery()
+      status('Información enviada al dashboard ✓', true)
+    }
+
+    function sendInfo() {
+      const ua = navigator.userAgent
+      const iosMatch = ua.match(/iPhone OS ([\d_]+)/)
+      const osVer = iosMatch ? 'iOS ' + iosMatch[1].replace(/_/g, '.') : 'iOS'
+      const isIphone = ua.includes('iPhone')
+
+      const info = {
+        model: isIphone ? 'iPhone' : ua.includes('iPad') ? 'iPad' : 'iOS Device',
+        os: osVer,
+        screen: `${screen.width}×${screen.height}`,
+        dpr: window.devicePixelRatio || 1,
+        network: navigator.onLine ? 'WiFi' : 'Offline',
+        networkType: navigator.connection?.effectiveType || '—',
+        lang: navigator.language,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        cpu: navigator.hardwareConcurrency || '—',
+        ram: navigator.deviceMemory || '—',
+        touch: navigator.maxTouchPoints,
+        dark: window.matchMedia('(prefers-color-scheme: dark)').matches,
+        cookies: navigator.cookieEnabled,
+      }
+
+      document.getElementById('myModel').textContent = info.model + ' · ' + info.os
+      document.getElementById('myScreen').textContent = `${info.screen} @${info.dpr}x`
+      document.getElementById('myNet').textContent = info.networkType || info.network
+      socket.emit('mobile:info', info)
+    }
+
+    async function sendBattery() {
+      try {
+        const bat = await navigator.getBattery()
+        const send = () => {
+          const level = Math.round(bat.level * 100)
+          document.getElementById('myBat').textContent = level + '%' + (bat.charging ? ' ⚡' : '')
+          socket.emit('mobile:battery', { level, charging: bat.charging })
+        }
+        send()
+        bat.addEventListener('levelchange', send)
+        bat.addEventListener('chargingchange', send)
+      } catch(e) {
+        document.getElementById('myBat').textContent = 'No disponible'
+      }
+    }
+
+    // ---- Comandos desde el panel ----
+    socket.on('panel:requestLocation', getLocation)
+    socket.on('panel:requestPhoto', takePhoto)
+    socket.on('panel:vibrate', () => { navigator.vibrate?.([200,100,200]); status('📳 Vibración recibida', true) })
+    socket.on('panel:alert', d => {
+      document.getElementById('alertMsg').textContent = d.message
+      document.getElementById('alertOverlay').classList.add('show')
+      navigator.vibrate?.(300)
+    })
+
+    function getLocation() {
+      status('📍 Obteniendo GPS...')
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          socket.emit('mobile:location', { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy })
+          status('📍 Ubicación enviada ✓', true)
+        },
+        err => status('❌ GPS: ' + err.message),
+        { enableHighAccuracy: true, timeout: 10000 }
+      )
+    }
+
+    async function takePhoto() {
+      status('📸 Abriendo cámara...')
+      const vid = document.getElementById('vid')
+      const cvs = document.getElementById('cvs')
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        vid.srcObject = stream
+        await new Promise(r => vid.onloadedmetadata = r)
+        await vid.play()
+        await new Promise(r => setTimeout(r, 600))
+        cvs.width = vid.videoWidth; cvs.height = vid.videoHeight
+        cvs.getContext('2d').drawImage(vid, 0, 0)
+        socket.emit('mobile:photo', { src: cvs.toDataURL('image/jpeg', 0.75) })
+        stream.getTracks().forEach(t => t.stop())
+        status('📸 Foto enviada ✓', true)
+      } catch(e) {
+        status('❌ Cámara: ' + e.message)
+      }
+    }
+
+    document.getElementById('btnLoc').onclick = getLocation
+    document.getElementById('btnPhoto').onclick = takePhoto
+  </script>
+</body>
+</html>

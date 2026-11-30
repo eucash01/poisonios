@@ -1,0 +1,67 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'mobile-app/**'
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install JS dependencies
+        working-directory: mobile-app
+        run: npm install --legacy-peer-deps
+
+      - name: Generate native iOS project
+        working-directory: mobile-app
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: mobile-app/ios/Pods
+          key: pods-${{ hashFiles('mobile-app/ios/Podfile.lock') }}
+          restore-keys: pods-
+
+      - name: Install CocoaPods
+        working-directory: mobile-app/ios
+        run: pod install
+
+      - name: Build unsigned archive
+        working-directory: mobile-app
+        run: |
+          xcodebuild archive \
+            -workspace ios/Poisonios.xcworkspace \
+            -scheme Poisonios \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/Poisonios.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -r "$RUNNER_TEMP/Poisonios.xcarchive/Products/Applications/Poisonios.app" \
+                "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -r "Poisonios.ipa" Payload/
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Poisonios-IPA
+          path: ${{ runner.temp }}/Poisonios.ipa
+          retention-days: 30

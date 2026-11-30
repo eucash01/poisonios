@@ -1,0 +1,82 @@
+.banner {
+  background: rgba(239,68,68,0.04);
+  border-bottom: 1px solid rgba(239,68,68,0.14);
+  padding: 9px 24px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.bannerLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bannerDot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.bannerTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.bannerSub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.genRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ipSel, .ipInput {
+  width: 150px;
+  padding: 6px 10px;
+  font-size: 12px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.portInput {
+  width: 70px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.colon {
+  font-size: 14px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.urlPill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255,255,255,.03);
+  border: 1px solid var(--border-bright);
+  border-radius: 7px;
+  padding: 5px 10px;
+  flex: 1;
+  min-width: 200px;
+  max-width: 400px;
+}
+
+.urlCode {
+  flex: 1;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--accent-light);
+  word-break: break-all;
+}
+
+.copyBtn { flex-shrink: 0; }

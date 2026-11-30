@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Poisonios Dashboard</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg: #07070f;
+      --surface: #0f0f1c;
+      --card: #13131f;
+      --border: #1e1e32;
+      --purple: #8b5cf6;
+      --purple-dim: #4c1d95;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --text: #e2e2f0;
+      --muted: #5a5a7a;
+      --radius: 14px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ---- TOP BAR ---- */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .topbar-left { display:flex; align-items:center; gap:12px; }
+    .topbar-logo { font-size:20px; font-weight:800; color:var(--purple); letter-spacing:-0.5px; }
+    .topbar-sub { font-size:12px; color:var(--muted); font-weight:500; }
+    .conn-pill {
+      display:flex; align-items:center; gap:8px;
+      padding:7px 16px; border-radius:999px;
+      background: var(--card); border: 1px solid var(--border);
+      font-size:13px; font-weight:600;
+      transition: all 0.4s;
+    }
+    .conn-pill.online { border-color: var(--green); background: rgba(34,197,94,.08); color:var(--green); }
+    .conn-pill.offline { color:var(--muted); }
+    .pulse {
+      width:8px; height:8px; border-radius:50%; background:var(--muted);
+      transition: background 0.4s;
+    }
+    .conn-pill.online .pulse {
+      background:var(--green);
+      box-shadow: 0 0 0 0 rgba(34,197,94,.5);
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow:0 0 0 0 rgba(34,197,94,.5); }
+      70% { box-shadow:0 0 0 8px rgba(34,197,94,0); }
+      100% { box-shadow:0 0 0 0 rgba(34,197,94,0); }
+    }
+
+    /* ---- OFFLINE OVERLAY ---- */
+    #offlineOverlay {
+      position:fixed; inset:0;
+      background: rgba(7,7,15,.92);
+      display:flex; flex-direction:column;
+      align-items:center; justify-content:center;
+      z-index:90; gap:20px;
+      transition: opacity 0.4s;
+    }
+    #offlineOverlay.hidden { opacity:0; pointer-events:none; }
+    .offline-icon { font-size:72px; }
+    .offline-title { font-size:24px; font-weight:700; color:var(--text); }
+    .offline-sub { font-size:14px; color:var(--muted); text-align:center; max-width:340px; line-height:1.6; }
+    .offline-url {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:10px; padding:12px 20px;
+      font-size:13px; font-family:monospace;
+      color:var(--purple); letter-spacing:0.5px;
+    }
+    .offline-steps {
+      list-style:none; color:var(--muted); font-size:13px;
+      display:flex; flex-direction:column; gap:6px;
+    }
+    .offline-steps li::before { content:"→ "; color:var(--purple); }
+
+    /* ---- MAIN GRID ---- */
+    .main { padding:20px 24px; max-width:1300px; margin:0 auto; }
+
+    /* Hero row */
+    .hero { display:grid; grid-template-columns: 1fr 1fr 1fr 180px; gap:16px; margin-bottom:16px; }
+    @media(max-width:900px) { .hero { grid-template-columns:1fr 1fr; } }
+
+    /* Content grid */
+    .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+    @media(max-width:900px) { .grid { grid-template-columns:1fr; } }
+    .col2 { grid-column: span 2; }
+    .col3 { grid-column: 1 / -1; }
+
+    /* ---- CARD ---- */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      transition: border-color 0.3s;
+    }
+    .card.glow { border-color: rgba(139,92,246,.4); box-shadow:0 0 24px rgba(139,92,246,.08); }
+    .card-label {
+      font-size:11px; font-weight:700; color:var(--muted);
+      text-transform:uppercase; letter-spacing:1.2px;
+      margin-bottom:10px;
+      display:flex; align-items:center; gap:6px;
+    }
+    .card-value {
+      font-size:28px; font-weight:800; letter-spacing:-1px;
+      color:var(--text);
+    }
+    .card-sub { font-size:12px; color:var(--muted); margin-top:4px; }
+
+    /* ---- BATTERY RING ---- */
+    .battery-wrap {
+      display:flex; flex-direction:column;
+      align-items:center; justify-content:center;
+      height:120px; gap:8px;
+    }
+    .ring { position:relative; width:88px; height:88px; }
+    .ring svg { transform:rotate(-90deg); }
+    .ring-bg { fill:none; stroke:var(--border); stroke-width:8; }
+    .ring-fill { fill:none; stroke-width:8; stroke-linecap:round; transition:stroke-dashoffset 0.8s ease; }
+    .ring-text {
+      position:absolute; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      font-size:16px; font-weight:800; color:var(--text);
+    }
+    .bat-status { font-size:11px; color:var(--muted); font-weight:500; }
+
+    /* ---- INFO ROWS ---- */
+    .info-list { display:flex; flex-direction:column; gap:0; }
+    .info-row {
+      display:flex; justify-content:space-between; align-items:center;
+      padding:10px 0;
+      border-bottom:1px solid var(--border);
+      font-size:13px;
+    }
+    .info-row:last-child { border-bottom:none; padding-bottom:0; }
+    .info-key { color:var(--muted); font-weight:500; }
+    .info-val { color:var(--text); font-weight:600; }
+    .badge {
+      display:inline-flex; align-items:center;
+      padding:3px 10px; border-radius:999px;
+      font-size:11px; font-weight:700;
+      background:rgba(139,92,246,.15); color:var(--purple);
+    }
+    .badge.green { background:rgba(34,197,94,.12); color:var(--green); }
+    .badge.amber { background:rgba(245,158,11,.12); color:var(--amber); }
+
+    /* ---- MAP ---- */
+    .map-box {
+      width:100%; height:200px; border-radius:10px;
+      overflow:hidden; background:#0a0a16;
+      display:flex; align-items:center; justify-content:center;
+      color:var(--muted); font-size:13px; margin-bottom:12px;
+      border:1px solid var(--border);
+    }
+    .map-box iframe { width:100%; height:100%; border:none; }
+    .coords-row { display:flex; gap:12px; font-size:12px; color:var(--muted); }
+    .coords-row span { flex:1; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:6px 10px; }
+
+    /* ---- PHOTO ---- */
+    .photo-box {
+      width:100%; height:200px; border-radius:10px;
+      overflow:hidden; background:#0a0a16;
+      display:flex; align-items:center; justify-content:center;
+      color:var(--muted); font-size:13px;
+      border:1px solid var(--border); margin-bottom:12px;
+    }
+    .photo-box img { width:100%; height:100%; object-fit:cover; }
+
+    /* ---- CONTROLS ---- */
+    .controls { display:flex; flex-direction:column; gap:8px; }
+    .btn {
+      display:flex; align-items:center; justify-content:center; gap:8px;
+      padding:11px 16px; border:none; border-radius:10px;
+      font-size:13px; font-weight:700; cursor:pointer;
+      transition: all .18s; letter-spacing:.2px;
+    }
+    .btn:hover { transform:translateY(-1px); filter:brightness(1.1); }
+    .btn:active { transform:translateY(0); }
+    .btn:disabled { opacity:.35; cursor:not-allowed; transform:none; filter:none; }
+    .btn-p { background:var(--purple); color:white; }
+    .btn-g { background:#16a34a; color:white; }
+    .btn-a { background:#b45309; color:white; }
+    .btn-r { background:#b91c1c; color:white; }
+    .btn-b { background:#1d4ed8; color:white; }
+    .msg-input {
+      width:100%; background:var(--surface); color:var(--text);
+      border:1px solid var(--border); border-radius:10px;
+      padding:10px 14px; font-size:13px; outline:none;
+      transition:border-color .2s;
+    }
+    .msg-input:focus { border-color:var(--purple); }
+    .msg-input::placeholder { color:var(--muted); }
+
+    /* ---- LOG ---- */
+    .log {
+      background:var(--bg); border-radius:10px;
+      border:1px solid var(--border);
+      padding:12px 14px; height:130px;
+      overflow-y:auto; font-size:11.5px;
+      font-family:'SF Mono', Consolas, monospace;
+      display:flex; flex-direction:column; gap:3px;
+    }
+    .log-entry { display:flex; gap:8px; }
+    .log-time { color:var(--muted); flex-shrink:0; }
+    .log-msg { }
+    .log-entry.ok .log-msg { color:var(--green); }
+    .log-entry.info .log-msg { color:#60a5fa; }
+    .log-entry.warn .log-msg { color:var(--amber); }
+    .log-entry.sys .log-msg { color:var(--muted); }
+
+    /* ---- SECTION TITLE ---- */
+    .section-title {
+      font-size:11px; font-weight:700; color:var(--muted);
+      text-transform:uppercase; letter-spacing:1.2px;
+      margin-bottom:14px; padding-bottom:10px;
+      border-bottom:1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="topbar-logo">☠ Poisonios</div>
+    <div class="topbar-sub">iPhone Dashboard</div>
+  </div>
+  <div class="conn-pill offline" id="connPill">
+    <div class="pulse" id="pulse"></div>
+    <span id="connLabel">Sin dispositivo</span>
+  </div>
+</div>
+
+<!-- OFFLINE OVERLAY -->
+<div id="offlineOverlay">
+  <div class="offline-icon">📱</div>
+  <div class="offline-title">Esperando iPhone...</div>
+  <div class="offline-sub">Abre esta URL en Safari de tu iPhone (misma WiFi):</div>
+  <div class="offline-url" id="mobileUrl">Calculando URL...</div>
+  <ol class="offline-steps">
+    <li>Abre Safari en tu iPhone</li>
+    <li>Escribe la URL de arriba</li>
+    <li>Acepta los permisos que pida</li>
+  </ol>
+</div>
+
+<!-- DASHBOARD -->
+<div class="main">
+
+  <!-- HERO STATS -->
+  <div class="hero">
+    <div class="card" id="heroModel">
+      <div class="card-label">📱 Dispositivo</div>
+      <div class="card-value" id="hModel">—</div>
+      <div class="card-sub" id="hOS">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">📡 Red</div>
+      <div class="card-value" id="hNetwork">—</div>
+      <div class="card-sub" id="hNetworkSub">Tipo de conexión</div>
+    </div>
+    <div class="card">
+      <div class="card-label">🖥️ Pantalla</div>
+      <div class="card-value" id="hScreen">—</div>
+      <div class="card-sub" id="hDpr">—</div>
+    </div>
+    <div class="card" style="display:flex;align-items:center;justify-content:center;">
+      <div class="battery-wrap">
+        <div class="ring">
+          <svg viewBox="0 0 88 88" width="88" height="88">
+            <circle class="ring-bg" cx="44" cy="44" r="36"/>
+            <circle class="ring-fill" id="ringFill" cx="44" cy="44" r="36"
+              stroke="var(--green)"
+              stroke-dasharray="226.2"
+              stroke-dashoffset="226.2"/>
+          </svg>
+          <div class="ring-text" id="batPct">—%</div>
+        </div>
+        <div class="bat-status" id="batStatus">Batería</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="grid">
+
+    <!-- Col 1: Ubicación -->
+    <div class="card col2">
+      <div class="section-title">📍 Ubicación GPS</div>
+      <div class="map-box" id="mapBox"><span>Sin ubicación</span></div>
+      <div class="coords-row">
+        <span>Lat: <strong id="coordLat">—</strong></span>
+        <span>Lng: <strong id="coordLng">—</strong></span>
+        <span>Precisión: <strong id="coordAcc">—</strong></span>
+      </div>
+      <br>
+      <button class="btn btn-p" id="btnLoc" disabled>📍 Pedir ubicación</button>
+    </div>
+
+    <!-- Col 3: Info + Controls -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+
+      <div class="card">
+        <div class="section-title">🔧 Controles</div>
+        <div class="controls">
+          <input class="msg-input" id="msgInput" placeholder="Escribe un mensaje al iPhone...">
+          <button class="btn btn-p" id="btnAlert" disabled>💬 Enviar alerta</button>
+          <button class="btn btn-a" id="btnVibrate" disabled>📳 Vibrar</button>
+          <button class="btn btn-g" id="btnPhoto" disabled>📸 Tomar foto</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">ℹ️ Detalles</div>
+        <div class="info-list">
+          <div class="info-row"><span class="info-key">Idioma</span><span class="info-val" id="dLang">—</span></div>
+          <div class="info-row"><span class="info-key">Zona horaria</span><span class="info-val" id="dTZ">—</span></div>
+          <div class="info-row"><span class="info-key">CPU cores</span><span class="info-val" id="dCPU">—</span></div>
+          <div class="info-row"><span class="info-key">Memoria RAM</span><span class="info-val" id="dRAM">—</span></div>
+          <div class="info-row"><span class="info-key">Touch points</span><span class="info-val" id="dTouch">—</span></div>
+          <div class="info-row"><span class="info-key">Dark mode</span><span class="info-val" id="dDark">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cámara -->
+    <div class="card">
+      <div class="section-title">📸 Última foto</div>
+      <div class="photo-box" id="photoBox"><span>Sin foto</span></div>
+      <div class="card-sub" id="photoTime"></div>
+    </div>
+
+    <!-- Log -->
+    <div class="card col2">
+      <div class="section-title">📋 Actividad en tiempo real</div>
+      <div class="log" id="log"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const socket = io({ query: { type: 'panel' } });
+
+// Detectar IP del servidor para mostrar en overlay
+fetch('/api/ip').then(r=>r.json()).then(d=>{
+  document.getElementById('mobileUrl').textContent = `http://${d.ip}:${d.port}/mobile.html`;
+}).catch(()=>{
+  document.getElementById('mobileUrl').textContent = window.location.hostname !== 'localhost'
+    ? `http://${window.location.hostname}:${window.location.port}/mobile.html`
+    : 'Revisa la consola del servidor para la URL';
+});
+
+const overlay = document.getElementById('offlineOverlay');
+const connPill = document.getElementById('connPill');
+
+function setOnline(on) {
+  connPill.className = 'conn-pill ' + (on ? 'online' : 'offline');
+  document.getElementById('connLabel').textContent = on ? 'iPhone conectado' : 'Sin dispositivo';
+  overlay.classList.toggle('hidden', on);
+  ['btnLoc','btnAlert','btnVibrate','btnPhoto'].forEach(id=>{
+    document.getElementById(id).disabled = !on;
+  });
+  log(on ? '📱 iPhone conectado al dashboard' : '📱 iPhone desconectado', on ? 'ok' : 'warn');
+}
+
+function log(msg, type='sys') {
+  const el = document.getElementById('log');
+  const t = new Date().toLocaleTimeString();
+  const row = document.createElement('div');
+  row.className = `log-entry ${type}`;
+  row.innerHTML = `<span class="log-time">${t}</span><span class="log-msg">${msg}</span>`;
+  el.appendChild(row);
+  el.scrollTop = el.scrollHeight;
+}
+
+socket.on('connect', () => log('Panel conectado al servidor', 'sys'));
+
+socket.on('mobile:status', d => setOnline(d.connected));
+
+socket.on('state:sync', state => {
+  setOnline(state.mobileConnected);
+  if (state.location) updateLocation(state.location);
+  if (state.deviceInfo) updateDeviceInfo(state.deviceInfo);
+  if (state.battery) updateBattery(state.battery);
+});
+
+socket.on('mobile:info', updateDeviceInfo);
+socket.on('mobile:location', updateLocation);
+socket.on('mobile:battery', updateBattery);
+socket.on('mobile:photo', data => {
+  const box = document.getElementById('photoBox');
+  box.innerHTML = `<img src="${data.src}">`;
+  document.getElementById('photoTime').textContent = 'Tomada: ' + new Date().toLocaleTimeString();
+  log('📸 Foto recibida', 'ok');
+});
+
+function updateBattery({ level, charging }) {
+  const pct = Math.round(level);
+  const circumference = 226.2;
+  const offset = circumference - (pct / 100) * circumference;
+  const fill = document.getElementById('ringFill');
+  fill.style.strokeDashoffset = offset;
+  fill.style.stroke = pct > 50 ? 'var(--green)' : pct > 20 ? 'var(--amber)' : 'var(--red)';
+  document.getElementById('batPct').textContent = pct + '%';
+  document.getElementById('batStatus').textContent = charging ? '⚡ Cargando' : (pct > 20 ? 'Normal' : '🔴 Baja');
+  log(`🔋 Batería: ${pct}%${charging ? ' (cargando)' : ''}`, 'info');
+}
+
+function updateLocation({ lat, lng, accuracy }) {
+  const la = lat.toFixed(6), lo = lng.toFixed(6);
+  document.getElementById('coordLat').textContent = la;
+  document.getElementById('coordLng').textContent = lo;
+  document.getElementById('coordAcc').textContent = accuracy ? `±${Math.round(accuracy)}m` : '—';
+  document.getElementById('mapBox').innerHTML =
+    `<iframe src="https://www.openstreetmap.org/export/embed.html?bbox=${lo-0.008},${la-0.008},${lo+0.008},${la+0.008}&layer=mapnik&marker=${la},${lo}"></iframe>`;
+  log(`📍 Ubicación: ${la}, ${lo}`, 'ok');
+}
+
+function updateDeviceInfo(d) {
+  if (d.model) document.getElementById('hModel').textContent = d.model;
+  if (d.os) document.getElementById('hOS').textContent = d.os;
+  if (d.network) {
+    document.getElementById('hNetwork').textContent = d.network.toUpperCase();
+    document.getElementById('hNetworkSub').textContent = d.networkType || 'Tipo de conexión';
+  }
+  if (d.screen) {
+    document.getElementById('hScreen').textContent = d.screen;
+    document.getElementById('hDpr').textContent = d.dpr ? `DPR: ${d.dpr}x` : '';
+  }
+  if (d.lang) document.getElementById('dLang').textContent = d.lang;
+  if (d.timezone) document.getElementById('dTZ').textContent = d.timezone;
+  if (d.cpu) document.getElementById('dCPU').textContent = d.cpu + ' cores';
+  if (d.ram) document.getElementById('dRAM').textContent = d.ram + ' GB';
+  if (d.touch) document.getElementById('dTouch').textContent = d.touch;
+  if (d.dark !== undefined) document.getElementById('dDark').textContent = d.dark ? 'Sí 🌑' : 'No ☀️';
+  log('📊 Info del dispositivo actualizada', 'info');
+}
+
+// Controles
+document.getElementById('btnLoc').onclick = () => {
+  socket.emit('panel:requestLocation');
+  log('Pidiendo ubicación...', 'sys');
+};
+document.getElementById('btnPhoto').onclick = () => {
+  socket.emit('panel:requestPhoto');
+  log('Pidiendo foto...', 'sys');
+};
+document.getElementById('btnAlert').onclick = () => {
+  const msg = document.getElementById('msgInput').value.trim();
+  if (!msg) return;
+  socket.emit('panel:alert', { message: msg });
+  document.getElementById('msgInput').value = '';
+  log(`💬 Alerta enviada: "${msg}"`, 'ok');
+};
+document.getElementById('btnVibrate').onclick = () => {
+  socket.emit('panel:vibrate');
+  log('📳 Vibración enviada', 'ok');
+};
+document.getElementById('msgInput').onkeydown = e => {
+  if (e.key === 'Enter') document.getElementById('btnAlert').click();
+};
+</script>
+</body>
+</html>
