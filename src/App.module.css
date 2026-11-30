@@ -20,8 +20,21 @@
   padding: 22px 26px 36px;
 }
 
+.mainFull {
+  padding: 0;
+  overflow: hidden;
+}
+
 /* Dashboard */
-.dashView {}
+.dashView {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.logWrap {
+  max-width: 900px;
+}
 
 .grid {
   display: grid;

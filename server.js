@@ -127,14 +127,15 @@ io.on('connection', socket => {
 
   if (isMobile) {
     state.mobileConnected = true
+    state.mobileIp = socket.handshake.address.replace('::ffff:', '')
     console.log('📱 iPhone conectado:', socket.id)
-    io.to('panel').emit('mobile:status', { connected: true })
+    io.to('panel').emit('mobile:status', { connected: true, ip: state.mobileIp })
   }
 
   if (isPanel) {
     socket.join('panel')
     console.log('🖥️  Panel conectado:', socket.id)
-    socket.emit('state:sync', { mobileConnected: state.mobileConnected })
+    socket.emit('state:sync', { mobileConnected: state.mobileConnected, mobileIp: state.mobileIp })
   }
 
   socket.on('mobile:location', d => { state.location = d; io.to('panel').emit('mobile:location', d) })

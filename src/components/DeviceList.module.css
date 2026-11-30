@@ -1,0 +1,250 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ── Counters ─────────────────────────── */
+.counters {
+  display: flex;
+  gap: 12px;
+}
+
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  min-width: 120px;
+  position: relative;
+  overflow: hidden;
+}
+
+.counterOnline {
+  background: rgba(34,197,94,0.05);
+  border-color: rgba(34,197,94,0.18);
+}
+
+.counterOffline {
+  background: rgba(255,255,255,0.02);
+}
+
+.counterNum {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text);
+}
+
+.counterOnline .counterNum { color: var(--green); }
+
+.counterLabel {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  color: var(--text-muted);
+  align-self: flex-end;
+  padding-bottom: 4px;
+}
+
+.counterDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-left: auto;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.counterOnline .counterDot { box-shadow: 0 0 8px var(--green); }
+
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ── Table ────────────────────────────── */
+.tableWrap {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.tableHead {
+  display: grid;
+  grid-template-columns: 50px 1fr 100px 80px 160px 120px 70px 90px;
+  gap: 0;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.tableRow {
+  display: grid;
+  grid-template-columns: 50px 1fr 100px 80px 160px 120px 70px 90px;
+  gap: 0;
+  padding: 16px 20px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.tableRow:last-child { border-bottom: none; }
+
+.tableRow:hover {
+  background: rgba(124,58,237,0.06);
+}
+
+.flag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--text-soft);
+  font-family: ui-monospace, monospace;
+}
+
+.deviceCell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.deviceApple {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-soft);
+  flex-shrink: 0;
+}
+
+.deviceName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.deviceSub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.cell {
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+
+.ipCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-soft);
+  font-family: ui-monospace, monospace;
+}
+
+.ipSub {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* Battery */
+.batWrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.batOuter {
+  width: 44px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  position: relative;
+}
+
+.batOuter::after {
+  content: '';
+  position: absolute;
+  right: -4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 5px;
+  background: var(--border);
+  border-radius: 0 1px 1px 0;
+}
+
+.batInner {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.4s;
+}
+
+.batLabel {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Signal */
+.signal {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.signalBar {
+  width: 4px;
+  border-radius: 1px;
+  transition: background 0.3s;
+}
+
+/* Status */
+.statusBadge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--green);
+}
+
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+/* Empty */
+.emptyRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 20px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.emptyDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  animation: pulse 2s ease-in-out infinite;
+  flex-shrink: 0;
+}

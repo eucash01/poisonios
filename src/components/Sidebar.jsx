@@ -54,10 +54,6 @@ const Icons = {
 
 const NAV = [
   { id: 'dashboard', label: 'Dashboard' },
-  { id: 'device',    label: 'Dispositivo' },
-  { id: 'contacts',  label: 'Contactos' },
-  { id: 'sensors',   label: 'Sensores' },
-  { id: 'media',     label: 'Galería de fotos' },
   { id: 'ipa',       label: 'IPA Builder' },
 ]
 
