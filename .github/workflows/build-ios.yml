@@ -66,6 +66,20 @@ jobs:
         working-directory: mobile-app/ios
         run: pod install
 
+      - name: Patch fmt source for Xcode 26 consteval bug
+        working-directory: mobile-app
+        run: |
+          FMT_BASE=$(find ios/Pods/fmt/include -name "base.h" 2>/dev/null | head -1)
+          if [ -n "$FMT_BASE" ]; then
+            sed -i '' 's/define FMT_CONSTEVAL consteval/define FMT_CONSTEVAL constexpr/g' "$FMT_BASE"
+            sed -i '' '/define FMT_HAS_CONSTEVAL/d' "$FMT_BASE"
+            echo "Patched: $FMT_BASE"
+            grep "FMT_CONSTEVAL\|FMT_HAS_CONSTEVAL" "$FMT_BASE" | head -5
+          else
+            echo "fmt/base.h not found — listing Pods/fmt:"
+            find ios/Pods/fmt -name "*.h" 2>/dev/null | head -10
+          fi
+
       - name: Build unsigned archive
         working-directory: mobile-app
         run: |
