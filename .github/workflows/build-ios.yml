@@ -29,22 +29,16 @@ jobs:
         working-directory: mobile-app
         run: npx expo prebuild --platform ios --clean
 
-      - name: Patch Podfile for Xcode 26 C++ compatibility
+      - name: Patch Podfile — C++17 for all pods
         working-directory: mobile-app
         run: |
           python3 <<'EOF'
           import re
           with open('ios/Podfile', 'r') as f:
               s = f.read()
-          # Xcode 26.6 Clang defines __cpp_consteval in C++17 mode,
-          # causing fmt consteval errors. Undefine it for the fmt pod
-          # to force it into constexpr mode.
           fix = (
               '\n  installer.pods_project.targets.each do |t|'
               '\n    t.build_configurations.each do |c|'
-              '\n      if t.name == "fmt"'
-              '\n        c.build_settings["OTHER_CPLUSPLUSFLAGS"] = "$(inherited) -U__cpp_consteval"'
-              '\n      end'
               '\n      c.build_settings["CLANG_CXX_LANGUAGE_STANDARD"] = "c++17"'
               '\n    end'
               '\n  end'
@@ -52,7 +46,7 @@ jobs:
           s = re.sub(r'(post_install do \|installer\|)', r'\1' + fix, s, count=1)
           with open('ios/Podfile', 'w') as f:
               f.write(s)
-          print('Podfile patched: -U__cpp_consteval for fmt pod')
+          print('Podfile patched')
           EOF
 
       - name: Cache CocoaPods
@@ -66,31 +60,52 @@ jobs:
         working-directory: mobile-app/ios
         run: pod install
 
-      - name: Patch fmt source for Xcode 26 consteval bug
+      - name: Patch all pods — replace consteval with constexpr
         working-directory: mobile-app
         run: |
+          echo "=== Xcode version ==="
+          xcodebuild -version
+
+          echo "=== Patching consteval in all pod headers ==="
+          # Replace all consteval with constexpr in Pods headers.
+          # Xcode 26.6 Clang has stricter consteval enforcement that breaks fmt and others.
+          find ios/Pods -name "*.h" -print0 | xargs -0 grep -l '\bconsteval\b' 2>/dev/null | while read f; do
+            sed -i '' 's/\bconsteval\b/constexpr/g' "$f"
+            echo "Patched: $f"
+          done
+
+          # Also delete FMT_HAS_CONSTEVAL lines to prevent fmt enabling consteval paths
           FMT_BASE=$(find ios/Pods/fmt/include -name "base.h" 2>/dev/null | head -1)
           if [ -n "$FMT_BASE" ]; then
-            sed -i '' 's/define FMT_CONSTEVAL consteval/define FMT_CONSTEVAL constexpr/g' "$FMT_BASE"
             sed -i '' '/define FMT_HAS_CONSTEVAL/d' "$FMT_BASE"
-            echo "Patched: $FMT_BASE"
-            grep "FMT_CONSTEVAL\|FMT_HAS_CONSTEVAL" "$FMT_BASE" | head -5
-          else
-            echo "fmt/base.h not found — listing Pods/fmt:"
-            find ios/Pods/fmt -name "*.h" 2>/dev/null | head -10
+            echo "Removed FMT_HAS_CONSTEVAL from: $FMT_BASE"
           fi
+
+          echo "=== Available schemes ==="
+          xcodebuild -workspace ios/Poisonios.xcworkspace -list 2>&1 | head -20
 
       - name: Build unsigned archive
         working-directory: mobile-app
         run: |
+          set -o pipefail
           xcodebuild archive \
             -workspace ios/Poisonios.xcworkspace \
             -scheme Poisonios \
             -configuration Release \
+            -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Poisonios.xcarchive" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            PROVISIONING_PROFILE="" \
+            2>&1 | tee /tmp/xbuild.log
+          echo "xcodebuild exit: $?"
+
+      - name: Show build errors
+        if: failure()
+        run: |
+          echo "=== BUILD ERRORS ==="
+          grep -E "error:|BUILD FAILED|ld:" /tmp/xbuild.log 2>/dev/null | head -60 || echo "(no log file)"
 
       - name: Package unsigned IPA
         run: |
