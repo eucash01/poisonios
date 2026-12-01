@@ -143,7 +143,7 @@ jobs:
             exit 1
           }
 
-      - name: Build unsigned archive
+      - name: Build iOS app
         working-directory: mobile-app/ios
         env:
           WS: ${{ steps.detect.outputs.workspace }}
@@ -151,38 +151,46 @@ jobs:
         run: |
           set -o pipefail
           echo "Building: workspace='$WS'  scheme='$SCHEME'"
-          xcodebuild archive \
+          xcodebuild build \
             -workspace "$WS" \
             -scheme "$SCHEME" \
             -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Poisonios.xcarchive" \
+            -sdk iphoneos \
+            -derivedDataPath /tmp/DerivedData \
+            ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGN_IDENTITY="" \
             PROVISIONING_PROFILE="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
             2>&1 | tee /tmp/xbuild.log
           BUILD_EXIT=$?
           echo "xcodebuild exit: $BUILD_EXIT"
-          echo "=== Last 30 lines of build log ==="
+          echo "=== Last 30 lines ==="
           tail -30 /tmp/xbuild.log || true
           exit $BUILD_EXIT
 
-      - name: Inspect archive after build
+      - name: Inspect build output
         if: always()
         run: |
-          echo "=== RUNNER_TEMP contents ==="
-          ls -la "$RUNNER_TEMP/" || true
-          echo "=== Archive structure (all files) ==="
-          find "$RUNNER_TEMP/Poisonios.xcarchive" -maxdepth 6 2>/dev/null | head -60 || echo "Archive not found!"
+          echo "=== Build Products ==="
+          find /tmp/DerivedData/Build/Products -maxdepth 3 -type d 2>/dev/null | head -20 || echo "Products not found"
+          echo "=== All .app bundles ==="
+          find /tmp/DerivedData -name "*.app" -not -path "*.dSYM/*" 2>/dev/null | head -10 || echo "No .app found"
+          # Write to step summary so it's visible without login
+          echo "## Build Output" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          find /tmp/DerivedData/Build/Products -maxdepth 3 -type d 2>/dev/null | head -20 >> $GITHUB_STEP_SUMMARY || echo "Products not found" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Apps:" >> $GITHUB_STEP_SUMMARY
+          find /tmp/DerivedData -name "*.app" -not -path "*.dSYM/*" 2>/dev/null | head -10 >> $GITHUB_STEP_SUMMARY || echo "No .app found" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
 
       - name: Show build log (last 200 lines)
         if: failure()
         run: |
           echo "=== BUILD LOG (last 200 lines) ==="
           tail -200 /tmp/xbuild.log 2>/dev/null || echo "(no xbuild.log)"
-          echo "=== ERROR LINES ==="
-          grep -E "^.*error:.*$|BUILD FAILED|ld: error" /tmp/xbuild.log 2>/dev/null | head -60 || true
+          grep -E "error:|BUILD FAILED" /tmp/xbuild.log 2>/dev/null | head -60 || true
 
       - name: Upload debug artifacts
         if: always()
@@ -197,26 +205,25 @@ jobs:
 
       - name: Package unsigned IPA
         run: |
-          echo "=== Archive structure ==="
-          find "$RUNNER_TEMP/Poisonios.xcarchive" -maxdepth 4 -type d | head -30
+          echo "=== DerivedData Products ==="
+          find /tmp/DerivedData/Build/Products -maxdepth 3 2>/dev/null | head -30 || echo "Products not found"
 
-          # Find .app anywhere inside the archive (supports any install path)
-          APP=$(find "$RUNNER_TEMP/Poisonios.xcarchive" -name "*.app" -maxdepth 6 | grep -v dSYM | head -1)
+          APP=$(find /tmp/DerivedData/Build/Products -name "*.app" -not -path "*.dSYM/*" 2>/dev/null | head -1)
           if [ -z "$APP" ]; then
-            echo "ERROR: No .app found in archive"
-            find "$RUNNER_TEMP/Poisonios.xcarchive" -maxdepth 6 | head -50
+            echo "ERROR: No .app found in /tmp/DerivedData/Build/Products"
+            find /tmp/DerivedData -name "*.app" 2>/dev/null | head -10 || echo "No .app anywhere"
             exit 1
           fi
           echo "Found .app: $APP"
-          mkdir -p "$RUNNER_TEMP/Payload"
-          cp -r "$APP" "$RUNNER_TEMP/Payload/"
-          cd "$RUNNER_TEMP"
+          mkdir -p /tmp/Payload
+          cp -r "$APP" /tmp/Payload/
+          cd /tmp
           zip -r "Poisonios.ipa" Payload/
-          echo "IPA created: $(du -sh Poisonios.ipa | cut -f1)"
+          echo "IPA created: $(du -sh /tmp/Poisonios.ipa | cut -f1)"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: Poisonios-IPA
-          path: ${{ runner.temp }}/Poisonios.ipa
+          path: /tmp/Poisonios.ipa
           retention-days: 30
