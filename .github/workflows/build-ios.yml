@@ -9,7 +9,7 @@ concurrency:
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 60
 
     steps:
@@ -29,25 +29,48 @@ jobs:
         working-directory: mobile-app
         run: npx expo prebuild --platform ios --clean
 
-      - name: Patch Podfile — C++17 for all pods
+      - name: Patch Podfile — C++17 and consteval fix
         working-directory: mobile-app
         run: |
-          python3 <<'EOF'
-          import re
+          python3 - << 'PYEOF'
+          import re, sys
+
           with open('ios/Podfile', 'r') as f:
-              s = f.read()
-          fix = (
-              '\n  installer.pods_project.targets.each do |t|'
-              '\n    t.build_configurations.each do |c|'
-              '\n      c.build_settings["CLANG_CXX_LANGUAGE_STANDARD"] = "c++17"'
-              '\n    end'
-              '\n  end'
+              content = f.read()
+
+          # Build the post_install hook additions as a Ruby string
+          hook = (
+              '\n'
+              '  # Fix: C++17 + disable consteval for Xcode 26 compatibility\n'
+              '  installer.pods_project.targets.each do |target|\n'
+              '    target.build_configurations.each do |config|\n'
+              '      config.build_settings[\'CLANG_CXX_LANGUAGE_STANDARD\'] = \'c++17\'\n'
+              '      config.build_settings[\'OTHER_CPLUSPLUSFLAGS\'] = \'$(inherited) -U__cpp_consteval\'\n'
+              '    end\n'
+              '  end\n'
           )
-          s = re.sub(r'(post_install do \|installer\|)', r'\1' + fix, s, count=1)
+
+          if 'CLANG_CXX_LANGUAGE_STANDARD' in content:
+              print('Podfile already patched, skipping')
+              sys.exit(0)
+
+          new_content = re.sub(
+              r'(post_install\s+do\s+\|installer\|)',
+              r'\1' + hook,
+              content,
+              count=1,
+              flags=re.MULTILINE
+          )
+
+          if new_content == content:
+              print('ERROR: post_install block not found in Podfile', file=sys.stderr)
+              print('Podfile snippet:', content[:500])
+              sys.exit(1)
+
           with open('ios/Podfile', 'w') as f:
-              f.write(s)
-          print('Podfile patched')
-          EOF
+              f.write(new_content)
+          print('Podfile patched: C++17 + consteval fix applied')
+          PYEOF
 
       - name: Cache CocoaPods
         uses: actions/cache@v4
@@ -60,101 +83,40 @@ jobs:
         working-directory: mobile-app/ios
         run: pod install
 
-      - name: Patch fmt — fix consteval for Xcode 26
-        working-directory: mobile-app
+      - name: Detect workspace and scheme
+        id: detect
+        working-directory: mobile-app/ios
         run: |
-          echo "=== Xcode version ==="
+          WS=$(ls -d *.xcworkspace 2>/dev/null | head -1)
+          if [ -z "$WS" ]; then
+            echo "ERROR: No .xcworkspace found in mobile-app/ios/"
+            ls -la
+            exit 1
+          fi
+          SCHEME="${WS%.xcworkspace}"
+          echo "workspace=$WS" >> "$GITHUB_OUTPUT"
+          echo "scheme=$SCHEME"   >> "$GITHUB_OUTPUT"
+          echo "Workspace: $WS"
+          echo "Scheme:    $SCHEME"
+          echo "=== Available schemes ==="
+          xcodebuild -workspace "$WS" -list 2>&1 || true
+
+      - name: Show Xcode version
+        run: |
           xcodebuild -version
-
-          python3 <<'PYEOF'
-          import os, re, sys
-
-          # ── Fix 1: inject #undef __cpp_consteval into fmt-prefix.pch ──────────
-          # xcodebuild passes  -include <pch>  which is processed BEFORE base.h.
-          # Undefining __cpp_consteval here makes base.h fall into the else branch
-          # and set  FMT_CONSTEVAL = constexpr  instead of  consteval.
-          PCH = 'ios/Pods/Target Support Files/fmt/fmt-prefix.pch'
-          if os.path.exists(PCH):
-              with open(PCH, 'r') as f:
-                  content = f.read()
-              patch = (
-                  '\n// Xcode 26 fix: prevent fmt from treating basic_format_string'
-                  ' constructor as consteval\n'
-                  '#ifdef __cpp_consteval\n'
-                  '#undef __cpp_consteval\n'
-                  '#endif\n'
-              )
-              if '__cpp_consteval' not in content:
-                  with open(PCH, 'a') as f:
-                      f.write(patch)
-                  print(f'Patched PCH: {PCH}')
-              else:
-                  print(f'PCH already patched: {PCH}')
-          else:
-              print(f'WARNING: PCH not found at: {PCH}')
-              found = []
-              for root, dirs, files in os.walk('ios/Pods'):
-                  for name in files:
-                      if name.endswith('.pch'):
-                          found.append(os.path.join(root, name))
-              print('Found PCH files:', found[:10])
-
-          # ── Fix 2: patch base.h as belt-and-suspenders ───────────────────────
-          # Replace the entire #ifdef __cpp_consteval … #endif block so that
-          # FMT_CONSTEVAL is unconditionally constexpr, regardless of PCH state.
-          base_h = None
-          for root, dirs, files in os.walk('ios/Pods/fmt'):
-              for name in files:
-                  if name == 'base.h':
-                      base_h = os.path.join(root, name)
-                      break
-              if base_h:
-                  break
-
-          if base_h:
-              with open(base_h, 'r') as f:
-                  content = f.read()
-
-              # Targeted multiline replacement of the consteval selection block
-              new_content = re.sub(
-                  r'#\s*ifdef\s+__cpp_consteval\b.*?#\s*endif',
-                  '#  define FMT_CONSTEVAL constexpr',
-                  content,
-                  flags=re.DOTALL
-              )
-
-              if new_content != content:
-                  with open(base_h, 'w') as f:
-                      f.write(new_content)
-                  print(f'Patched base.h (targeted regex): {base_h}')
-              else:
-                  # Fallback: simple string replacement
-                  new_content = content.replace('consteval', 'constexpr')
-                  if new_content != content:
-                      with open(base_h, 'w') as f:
-                          f.write(new_content)
-                      print(f'Patched base.h (simple replace): {base_h}')
-                  else:
-                      print(f'base.h: no consteval found (already clean?)')
-
-              # Verify
-              print('=== base.h consteval lines after patch ===')
-              with open(base_h) as f:
-                  for i, line in enumerate(f, 1):
-                      if 'consteval' in line:
-                          print(f'  L{i}: {line.rstrip()}')
-          else:
-              print('WARNING: base.h not found in ios/Pods/fmt')
-              print('ios/Pods contents:', os.listdir('ios/Pods')[:20])
-          PYEOF
+          xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || true
 
       - name: Build unsigned archive
-        working-directory: mobile-app
+        working-directory: mobile-app/ios
+        env:
+          WS: ${{ steps.detect.outputs.workspace }}
+          SCHEME: ${{ steps.detect.outputs.scheme }}
         run: |
           set -o pipefail
+          echo "Building: workspace=$WS  scheme=$SCHEME"
           xcodebuild archive \
-            -workspace ios/Poisonios.xcworkspace \
-            -scheme Poisonios \
+            -workspace "$WS" \
+            -scheme "$SCHEME" \
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Poisonios.xcarchive" \
@@ -162,33 +124,43 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             PROVISIONING_PROFILE="" \
+            -allowProvisioningUpdates NO \
             2>&1 | tee /tmp/xbuild.log
-          echo "xcodebuild exit: $?"
+          BUILD_EXIT=$?
+          echo "xcodebuild exit: $BUILD_EXIT"
+          exit $BUILD_EXIT
 
       - name: Show build errors
         if: failure()
         run: |
           echo "=== BUILD ERRORS ==="
-          grep -E "error:|BUILD FAILED|ld:" /tmp/xbuild.log 2>/dev/null | head -60 || echo "(no log)"
+          grep -E "error:|warning:.*error|BUILD FAILED|ld:" /tmp/xbuild.log 2>/dev/null | head -80 || echo "(no xbuild.log)"
 
       - name: Upload debug artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-debug
+          name: build-debug-${{ github.run_number }}
           path: |
-            mobile-app/ios/Pods/fmt/include/fmt/base.h
-            mobile-app/ios/Pods/Target Support Files/fmt/fmt-prefix.pch
+            mobile-app/ios/Podfile
+            mobile-app/ios/Podfile.lock
             /tmp/xbuild.log
-          retention-days: 3
+          retention-days: 5
 
       - name: Package unsigned IPA
         run: |
+          APP_PATH="$RUNNER_TEMP/Poisonios.xcarchive/Products/Applications"
+          APP=$(ls "$APP_PATH"/*.app 2>/dev/null | head -1)
+          if [ -z "$APP" ]; then
+            echo "ERROR: No .app found in archive"
+            ls -la "$APP_PATH" 2>/dev/null || true
+            exit 1
+          fi
           mkdir -p "$RUNNER_TEMP/Payload"
-          cp -r "$RUNNER_TEMP/Poisonios.xcarchive/Products/Applications/Poisonios.app" \
-                "$RUNNER_TEMP/Payload/"
+          cp -r "$APP" "$RUNNER_TEMP/Payload/"
           cd "$RUNNER_TEMP"
           zip -r "Poisonios.ipa" Payload/
+          echo "IPA created: $(du -sh Poisonios.ipa | cut -f1)"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4

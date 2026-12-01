@@ -122,6 +122,19 @@
 
 .off { background: var(--text-muted); }
 
+/* Badge (e.g. active call indicator) */
+.badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red, #ef4444);
+  box-shadow: 0 0 6px var(--red, #ef4444);
+  animation: blink 1.4s ease-in-out infinite;
+}
+
 @keyframes blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }

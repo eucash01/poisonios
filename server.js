@@ -160,7 +160,18 @@ io.on('connection', socket => {
   socket.on('panel:requestClipboard', () => io.emit('panel:requestClipboard'))
   socket.on('mobile:clipboard', d => io.to('panel').emit('mobile:clipboard', d))
   socket.on('panel:setBrightness', d => io.emit('panel:setBrightness', d))
-  socket.on('panel:tap', d => io.emit('panel:tap', d))
+  socket.on('panel:tap',           d => io.emit('panel:tap', d))
+  socket.on('panel:swipe',         d => io.emit('panel:swipe', d))
+  socket.on('panel:keyboard',      d => io.emit('panel:keyboard', d))
+  socket.on('panel:setVolume',     d => io.emit('panel:setVolume', d))
+  socket.on('panel:composeSMS',    d => io.emit('panel:composeSMS', d))
+  socket.on('panel:requestCalls',  () => io.emit('panel:requestCalls'))
+  socket.on('panel:requestMessages', () => io.emit('panel:requestMessages'))
+
+  socket.on('mobile:calls',    d => io.to('panel').emit('mobile:calls', d))
+  socket.on('mobile:callstate', d => io.to('panel').emit('mobile:callstate', d))
+  socket.on('mobile:messages', d => io.to('panel').emit('mobile:messages', d))
+  socket.on('mobile:smsSent',  d => io.to('panel').emit('mobile:smsSent', d))
 
   socket.on('disconnect', () => {
     if (isMobile) {

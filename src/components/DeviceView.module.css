@@ -1,94 +1,98 @@
-/* ── Root ──────────────────────────────────────── */
+/* ── Root ───────────────────────────────────────── */
 .root {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  background: var(--bg);
 }
 
-/* ── Top bar ───────────────────────────────────── */
+/* ── Top bar ────────────────────────────────────── */
 .topBar {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 10px 20px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
   background: var(--card);
+  flex-shrink: 0;
+  flex-wrap: wrap;
 }
 
 .backBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-soft);
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 5px 8px;
-  border-radius: 7px;
-  transition: background 0.15s, color 0.15s;
-  white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11.5px; font-weight: 600; color: var(--text-soft);
+  background: none; border: none; cursor: pointer;
+  padding: 5px 8px; border-radius: 7px; transition: color .15s;
 }
-.backBtn:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+.backBtn:hover { color: var(--text); }
 
 .deviceMeta {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--text-soft);
-  flex: 1;
+  display: flex; align-items: center; gap: 7px;
+  font-size: 12px; color: var(--text-soft);
 }
-.deviceMetaName {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-.deviceMetaSep { color: var(--border); font-size: 14px; }
-.deviceMetaSub { font-size: 11.5px; color: var(--text-muted); }
+.metaName { font-weight: 700; color: var(--text); }
+.metaSep  { opacity: .4; }
+.metaSub  { font-size: 11px; }
+.metaBatt { font-size: 11px; color: var(--green); font-weight: 600; }
 
-.controlPill {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  flex-shrink: 0;
+.ctrlPill {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 10px; font-weight: 800; letter-spacing: 1.5px;
+  padding: 5px 11px; border-radius: 99px;
+  border: 1px solid;
 }
-.pillGreen {
-  background: rgba(34,197,94,0.08);
-  border: 1px solid rgba(34,197,94,0.22);
-  color: var(--green);
-}
-.pillGrey {
-  background: rgba(255,255,255,0.03);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
+.pillOn  { color: var(--green); border-color: rgba(34,197,94,.3); background: rgba(34,197,94,.07); }
+.pillOff { color: var(--text-muted); border-color: var(--border); background: none; }
 .pillDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: blink 2s ease-in-out infinite;
+  width: 6px; height: 6px; border-radius: 50%; background: currentColor;
 }
-.pillToggle {
-  width: 22px;
-  height: 12px;
-  border-radius: 999px;
-  background: rgba(255,255,255,0.08);
-  border: 1px solid rgba(255,255,255,0.1);
-}
-@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.pillOn .pillDot { animation: blink 2s ease infinite; }
 
-/* ── Main area ─────────────────────────────────── */
-.main {
+/* Active call bar */
+.activeCallBar {
+  display: flex; align-items: center; gap: 7px;
+  padding: 5px 11px; border-radius: 99px;
+  background: rgba(239,68,68,.1);
+  border: 1px solid rgba(239,68,68,.3);
+  animation: callPulse 2s ease-in-out infinite;
+}
+.activeCallDot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--red, #ef4444);
+  box-shadow: 0 0 6px var(--red, #ef4444);
+  animation: blink 1s ease-in-out infinite;
+}
+.activeCallText {
+  font-size: 10px; font-weight: 800; letter-spacing: 1px;
+  color: var(--red, #ef4444);
+}
+@keyframes callPulse {
+  0%,100% { border-color: rgba(239,68,68,.3); }
+  50%      { border-color: rgba(239,68,68,.6); }
+}
+
+/* Keyboard bar */
+.kbWrap {
+  display: flex; align-items: center; gap: 8px;
+  flex: 1; min-width: 200px; max-width: 380px;
+}
+.kbInput {
+  flex: 1; background: var(--surface); border: 1px solid var(--accent);
+  border-radius: 8px; color: var(--text); font-size: 12px;
+  padding: 6px 10px; outline: none; font-family: inherit;
+}
+.kbInput::placeholder { color: var(--text-muted); }
+.kbClose {
+  background: none; border: none; color: var(--text-soft);
+  cursor: pointer; font-size: 15px; padding: 3px 6px;
+  border-radius: 6px; transition: color .15s;
+}
+.kbClose:hover { color: var(--red); }
+
+/* ── Body ───────────────────────────────────────── */
+.body {
   flex: 1;
   display: flex;
   min-height: 0;
@@ -96,355 +100,314 @@
   position: relative;
 }
 
-/* ── Phone centered area ───────────────────────── */
-.phoneCentered {
-  flex: 1;
+/* ── Phone frame ────────────────────────────────── */
+.phoneWrap {
+  flex-shrink: 0;
+  width: 240px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px;
-  gap: 14px;
-  min-width: 0;
+  gap: 10px;
+  padding: 20px 16px;
+  border-right: 1px solid var(--border);
+  background: var(--card);
   position: relative;
 }
 
-/* ── Phone frame ───────────────────────────────── */
 .phone {
-  width: 268px;
-  height: 560px;
-  background: #07070f;
-  border-radius: 46px;
-  border: 2px solid rgba(255,255,255,0.1);
-  position: relative;
-  box-shadow:
-    0 0 0 1px rgba(255,255,255,0.03),
-    0 32px 80px rgba(0,0,0,0.6),
-    inset 0 1px 0 rgba(255,255,255,0.05);
+  width: 180px;
+  background: #0a0a0a;
+  border-radius: 32px;
+  border: 6px solid #1a1a2e;
+  box-shadow: 0 0 0 1px #2a2a4e, 0 20px 60px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.04);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   flex-shrink: 0;
 }
 
-/* side buttons */
-.phone::before {
-  content: '';
-  position: absolute;
-  left: -4px; top: 108px;
-  width: 3px; height: 28px;
-  background: rgba(255,255,255,0.08);
-  border-radius: 2px 0 0 2px;
-  box-shadow: 0 42px 0 rgba(255,255,255,0.08);
-}
-.phone::after {
-  content: '';
-  position: absolute;
-  right: -4px; top: 148px;
-  width: 3px; height: 52px;
-  background: rgba(255,255,255,0.08);
-  border-radius: 0 2px 2px 0;
-}
-
-/* dynamic island / notch */
 .notch {
+  width: 60px; height: 20px;
+  background: #0a0a0a;
+  border-radius: 0 0 14px 14px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 2;
   flex-shrink: 0;
-  height: 36px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 10px;
-}
-.notch::before {
-  content: '';
-  width: 108px; height: 26px;
-  background: #07070f;
-  border-radius: 0 0 18px 18px;
 }
 
-/* screen */
 .screen {
   flex: 1;
+  min-height: 320px;
   overflow: hidden;
+  background: #111;
   position: relative;
-  margin: 0 3px;
-  background: #0d0d1a;
 }
 
-.streamImg { width: 100%; height: 100%; object-fit: cover; display: block; }
-.streamClickable { cursor: crosshair; }
+.streamImg {
+  width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
 
 .noStream {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  gap: 12px;
-  color: rgba(255,255,255,0.12);
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 10px; height: 100%;
+  color: var(--text-muted);
 }
-.noStreamText {
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 2.5px;
-  text-transform: uppercase;
+.nsText {
+  font-size: 8px; font-weight: 800; letter-spacing: 1.5px;
+  color: var(--text-muted);
 }
-.noStreamSub {
-  font-size: 9.5px;
-  color: rgba(255,255,255,0.07);
-  text-align: center;
-  padding: 0 20px;
-  line-height: 1.6;
-}
+.nsSub { font-size: 8px; color: var(--text-muted); opacity: .6; }
 
-/* home bar */
 .homeBar {
+  height: 28px; display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 .homeBar::after {
-  content: '';
-  width: 96px; height: 4px;
-  border-radius: 2px;
-  background: rgba(255,255,255,0.14);
+  content: ''; width: 60px; height: 4px;
+  background: rgba(255,255,255,.18); border-radius: 2px;
 }
 
-/* ── Overlay indicators ────────────────────────── */
 .liveChip {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 1.5px;
+  display: flex; align-items: center; gap: 5px;
+  font-size: 9px; font-weight: 800; letter-spacing: 1.5px;
   color: var(--red, #ef4444);
-  user-select: none;
 }
 .liveDot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
+  width: 6px; height: 6px; border-radius: 50%;
   background: var(--red, #ef4444);
   box-shadow: 0 0 6px var(--red, #ef4444);
   animation: blink 1s ease-in-out infinite;
 }
 
-.tapHint {
-  font-size: 10.5px;
-  color: var(--text-muted);
-  text-align: center;
-  letter-spacing: 0.3px;
+/* Swipe layer */
+.swipeLayer {
+  position: absolute; inset: 0; cursor: crosshair; z-index: 2;
 }
 
-/* ── Right panel toggle tab ────────────────────── */
-.panelTab {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 18px;
-  height: 56px;
-  background: var(--surface, rgba(255,255,255,0.04));
-  border: 1px solid var(--border);
-  border-right: none;
-  border-radius: 8px 0 0 8px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-soft);
-  transition: background 0.15s, color 0.15s;
-  z-index: 10;
-  flex-shrink: 0;
-}
-.panelTab:hover { background: rgba(255,255,255,0.08); color: var(--text); }
-
-/* ── Right panel ───────────────────────────────── */
-.rightPanel {
-  flex-shrink: 0;
-  background: var(--card, rgba(255,255,255,0.02));
-  border-left: 1px solid var(--border);
+/* ── Widget canvas ──────────────────────────────── */
+.canvas {
+  flex: 1;
+  position: relative;
   overflow: hidden;
-  transition: width 0.25s cubic-bezier(0.4,0,0.2,1);
-  display: flex;
-  flex-direction: column;
+  background: var(--bg);
+  /* subtle grid */
+  background-image:
+    linear-gradient(rgba(124,58,237,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124,58,237,.04) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
-.panelOpen  { width: 230px; }
-.panelClosed { width: 0; border-left: none; }
 
-.panelInner {
-  width: 230px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 16px 12px 24px;
+/* ── Widget canvas hint ─────────────────────────── */
+.canvasHint {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 8px;
+  color: var(--text-muted);
+  font-size: 11px; font-weight: 600; letter-spacing: .6px;
+  opacity: .35;
+  pointer-events: none;
+  user-select: none;
+}
+.canvasHintIcon {
+  font-size: 20px; opacity: .6;
+}
+
+/* ── Floating widget ────────────────────────────── */
+.widget {
+  position: absolute;
+  min-width: 300px;
+  max-width: 480px;
+  background: var(--card);
+  border: 1px solid var(--border-bright, rgba(124,58,237,.25));
+  border-radius: 12px;
+  box-shadow: 0 8px 40px rgba(0,0,0,.55), 0 0 0 1px rgba(124,58,237,.08);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  animation: widgetIn .18s ease-out;
+}
+
+.wHeader {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px;
+  background: rgba(124,58,237,.08);
+  border-bottom: 1px solid var(--border);
+  cursor: grab; user-select: none;
+  flex-shrink: 0;
+}
+.wHeader:active { cursor: grabbing; }
+
+.wDrag { font-size: 11px; color: var(--text-muted); letter-spacing: -1px; }
+.wIcon { color: var(--accent-light); }
+.wTitle {
+  flex: 1; font-size: 10px; font-weight: 800; letter-spacing: 1.5px;
+  color: var(--text); text-transform: uppercase;
+}
+.wActions { display: flex; gap: 2px; }
+.wBtn {
+  width: 22px; height: 22px; border-radius: 6px;
+  background: none; border: none; cursor: pointer;
+  font-size: 14px; font-weight: 700; color: var(--text-soft);
+  display: flex; align-items: center; justify-content: center;
+  transition: background .12s, color .12s;
+}
+.wBtn:hover { background: rgba(255,255,255,.08); color: var(--text); }
+.wBtnClose:hover { background: rgba(239,68,68,.2) !important; color: var(--red, #ef4444) !important; }
+
+.wBody {
+  overflow-y: auto; padding: 14px;
+  max-height: 460px;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
 
-/* ── Panel sections ────────────────────────────── */
-.panelSection {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+/* ── Widget: CAM ────────────────────────────────── */
+.camWidget { display: flex; flex-direction: column; gap: 10px; }
+.camPreview {
+  width: 100%; aspect-ratio: 9/16; background: #0a0a0a;
+  border-radius: 8px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  max-height: 280px;
 }
-.panelSectionLabel {
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 1.8px;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  padding-bottom: 2px;
-  border-bottom: 1px solid var(--border);
+.camImg { width: 100%; height: 100%; object-fit: cover; }
+.camEmpty {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  color: var(--text-muted); font-size: 10px; font-weight: 700; letter-spacing: 1px;
 }
+.camBtns { display: flex; gap: 8px; }
+.camBtn {
+  flex: 1; padding: 8px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all .15s;
+}
+.camBtn:hover { border-color: var(--accent); color: var(--accent-light); }
+.camBtn:disabled { opacity: .4; cursor: not-allowed; }
+.camBtnStart { border-color: rgba(34,197,94,.4) !important; color: var(--green) !important; }
+.camBtnStop  { border-color: rgba(239,68,68,.4) !important;  color: var(--red) !important; }
 
-/* ── Widget grids ──────────────────────────────── */
-.wGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+/* ── Widget: MAPS ───────────────────────────────── */
+.mapsWidget { display: flex; flex-direction: column; gap: 10px; min-width: 260px; }
+.mapsCoord {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 10px; background: var(--surface);
+  border-radius: 7px; border: 1px solid var(--border);
 }
-.wGrid1 {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
+.mapsLabel { font-size: 9px; font-weight: 800; letter-spacing: 1.5px; color: var(--text-muted); }
+.mapsVal   { font-size: 13px; font-weight: 700; color: var(--text); font-family: ui-monospace, monospace; }
+.mapsEmpty { font-size: 12px; color: var(--text-muted); padding: 10px; text-align: center; }
+.mapsLink  {
+  font-size: 12px; color: var(--accent-light); text-decoration: none;
+  padding: 6px 10px; border-radius: 7px; background: var(--accent-dim);
+  border: 1px solid rgba(124,58,237,.2); text-align: center;
+  transition: opacity .15s;
 }
+.mapsLink:hover { opacity: .8; }
+.mapsBtn {
+  width: 100%; padding: 8px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all .15s;
+}
+.mapsBtn:hover { border-color: var(--accent); color: var(--accent-light); }
+.mapsBtn:disabled { opacity: .4; cursor: not-allowed; }
 
-/* ── Widget button ─────────────────────────────── */
-.wBtn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 10px 4px 8px;
-  background: rgba(255,255,255,0.03);
-  border: 1px solid var(--border, rgba(255,255,255,0.08));
-  border-radius: 10px;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-  color: var(--text-soft);
-  line-height: 1;
-}
-.wBtn:hover:not(:disabled) {
-  background: rgba(124,58,237,0.1);
-  border-color: rgba(124,58,237,0.3);
-  color: var(--text);
-}
-.wBtn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-.wBtnActive {
-  background: rgba(34,197,94,0.1) !important;
-  border-color: rgba(34,197,94,0.3) !important;
-  color: var(--green) !important;
-}
-
-.wBtnIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-}
-.wBtnLabel {
-  font-size: 8.5px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  color: inherit;
-  opacity: 0.75;
-}
-
-/* ── Brightness row ────────────────────────────── */
-.brightRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 0;
-  color: var(--text-muted);
-}
-.slider {
-  flex: 1;
-  -webkit-appearance: none;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--border);
-  outline: none;
-  cursor: pointer;
-}
-.slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 12px; height: 12px;
-  border-radius: 50%;
-  background: var(--accent, #7c3aed);
-  cursor: pointer;
-  box-shadow: 0 0 6px rgba(124,58,237,0.5);
-}
-
-/* ── Widget canvas (replaces phone when active) ── */
-.widgetCanvas {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-}
-
-.widgetCanvasBar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.closeWidgetBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-soft);
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 5px 8px;
-  border-radius: 7px;
-  transition: background 0.15s, color 0.15s;
-}
-.closeWidgetBtn:hover { background: rgba(255,255,255,0.05); color: var(--text); }
-
-.widgetCanvasTitle {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1.8px;
-  color: var(--text-muted);
-}
-
-.widgetCanvasBody {
-  flex: 1;
-  overflow-y: auto;
-  padding: 20px;
-}
-
-/* ── Clipboard box ─────────────────────────────── */
-.clipBox {
-  font-size: 11px;
-  color: var(--text);
-  background: var(--surface, rgba(255,255,255,0.03));
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  word-break: break-all;
-  line-height: 1.6;
-  max-height: 60px;
-  overflow-y: auto;
+/* ── Widget: CLIP ───────────────────────────────── */
+.clipWidget { display: flex; flex-direction: column; gap: 10px; min-width: 260px; }
+.clipText {
+  font-size: 12px; color: var(--text); line-height: 1.6;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 12px;
+  min-height: 60px; word-break: break-all;
   font-family: ui-monospace, monospace;
 }
-.clipBox em { color: var(--text-muted); font-style: italic; }
+.clipText em { color: var(--text-muted); font-style: italic; }
+
+/* ── Widget: INFO ───────────────────────────────── */
+.infoWidget { display: flex; flex-direction: column; gap: 2px; min-width: 240px; }
+.infoRow {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 10px; border-bottom: 1px solid var(--border);
+}
+.infoRow:last-child { border-bottom: none; }
+.infoK { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--text-muted); }
+.infoV { font-size: 12.5px; font-weight: 600; color: var(--text); }
+
+/* ── Launcher ───────────────────────────────────── */
+.launcher {
+  width: 150px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--border);
+  background: var(--card);
+  overflow-y: auto;
+  padding: 14px 10px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.launchSection { display: flex; flex-direction: column; gap: 8px; }
+
+.lSectionLabel {
+  font-size: 8.5px; font-weight: 800; letter-spacing: 1.8px;
+  color: var(--text-muted); padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 5px;
+}
+
+.lBtn {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 7px 2px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: all .15s;
+}
+.lBtn:hover:not(.lBtnDis) {
+  border-color: rgba(124,58,237,.4);
+  color: var(--accent-light);
+  background: var(--accent-dim);
+}
+.lBtnActive {
+  background: var(--accent-dim) !important;
+  border-color: rgba(124,58,237,.5) !important;
+  color: var(--accent-light) !important;
+}
+.lBtnDis { opacity: .3; cursor: not-allowed; }
+
+.lBtnIco { line-height: 1; }
+.lBtnLbl {
+  font-size: 7.5px; font-weight: 800; letter-spacing: .6px;
+  color: inherit; text-transform: uppercase;
+}
+.lBtnAlert {
+  position: absolute;
+  top: 4px; right: 4px;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--red, #ef4444);
+  box-shadow: 0 0 5px var(--red, #ef4444);
+  animation: blink 1s ease-in-out infinite;
+}
+
+.lDivider { height: 1px; background: var(--border); margin: 0 -4px; }
+
+/* ── Animations ─────────────────────────────────── */
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.4} }
+@keyframes widgetIn {
+  from { opacity: 0; transform: scale(.96) translateY(4px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}

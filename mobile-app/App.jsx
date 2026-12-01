@@ -72,6 +72,8 @@ function DashboardScreen({ serverUrl, onDisconnect }) {
   const [loadingContacts, setLoadingContacts] = useState(false)
   const [loadingPhotos, setLoadingPhotos] = useState(false)
   const [tapIndicator, setTapIndicator] = useState(null)
+  const [swipeIndicator, setSwipeIndicator] = useState(null)
+  const [keyboardOverlay, setKeyboardOverlay] = useState(null)
   const [micActive, setMicActive] = useState(false)
 
   const [cameraPermission, requestCamera] = useCameraPermissions()
@@ -83,6 +85,8 @@ function DashboardScreen({ serverUrl, onDisconnect }) {
   const locationSubRef = useRef(null)
   const batterySubRef = useRef(null)
   const tapTimerRef = useRef(null)
+  const swipeTimerRef = useRef(null)
+  const kbTimerRef = useRef(null)
 
   useEffect(() => { cameraOnRef.current = cameraOn }, [cameraOn])
 
@@ -261,6 +265,40 @@ function DashboardScreen({ serverUrl, onDisconnect }) {
     socket.on('panel:setBrightness', ({ level }) => setBrightnessLevel(level))
     socket.on('panel:tap', showTap)
 
+    socket.on('panel:swipe', ({ dir, x0, y0, x1, y1 }) => {
+      // Show swipe indicator and vibrate
+      setSwipeIndicator({ dir, x: (x0 + (x1 || x0)) / 2, y: (y0 + (y1 || y0)) / 2 })
+      Vibration.vibrate(15)
+      clearTimeout(swipeTimerRef.current)
+      swipeTimerRef.current = setTimeout(() => setSwipeIndicator(null), 500)
+    })
+
+    socket.on('panel:keyboard', ({ text }) => {
+      setKeyboardOverlay(text)
+      clearTimeout(kbTimerRef.current)
+      kbTimerRef.current = setTimeout(() => setKeyboardOverlay(null), 2500)
+    })
+
+    socket.on('panel:requestCalls', () => {
+      // iOS: cannot read call history from non-jailbroken device
+      socket.emit('mobile:calls', [])
+    })
+
+    socket.on('panel:requestMessages', () => {
+      // iOS: cannot read SMS inbox from non-jailbroken device
+      socket.emit('mobile:messages', [])
+    })
+
+    socket.on('panel:composeSMS', async ({ to, body }) => {
+      try {
+        const { default: SMS } = await import('expo-sms')
+        const { result } = await SMS.sendSMSAsync([to], body)
+        socket.emit('mobile:smsSent', { to, body, result })
+      } catch (err) {
+        console.warn('SMS error:', err)
+      }
+    })
+
     Battery.addBatteryLevelListener(({ batteryLevel }) => {
       const data = { level: Math.round(batteryLevel * 100), charging: false }
       setBattery(data)
@@ -353,6 +391,21 @@ function DashboardScreen({ serverUrl, onDisconnect }) {
                   left: tapIndicator.x * 100 + '%',
                   top: tapIndicator.y * 100 + '%',
                 }]} pointerEvents="none" />
+              )}
+              {swipeIndicator && (
+                <View style={[s.swipeIndicator, {
+                  left: swipeIndicator.x * 100 + '%',
+                  top: swipeIndicator.y * 100 + '%',
+                }]} pointerEvents="none">
+                  <Text style={s.swipeArrow}>
+                    {swipeIndicator.dir === 'up' ? '↑' : swipeIndicator.dir === 'down' ? '↓' : swipeIndicator.dir === 'left' ? '←' : '→'}
+                  </Text>
+                </View>
+              )}
+              {keyboardOverlay && (
+                <View style={s.kbOverlay} pointerEvents="none">
+                  <Text style={s.kbOverlayText}>⌨ {keyboardOverlay}</Text>
+                </View>
               )}
             </View>
             {!streaming && (
@@ -471,4 +524,8 @@ const s = StyleSheet.create({
   disconnectBtn: { borderWidth: 1, borderColor: C.border, borderRadius: 10, padding: 13, alignItems: 'center' },
   disconnectText: { color: C.muted, fontSize: 13, fontWeight: '600' },
   tapRipple: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(167,139,250,0.5)', borderWidth: 2, borderColor: C.purpleL, marginLeft: -20, marginTop: -20 },
+  swipeIndicator: { position: 'absolute', width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(34,197,94,0.35)', borderWidth: 2, borderColor: C.green, marginLeft: -25, marginTop: -25, alignItems: 'center', justifyContent: 'center' },
+  swipeArrow: { color: C.green, fontSize: 22, fontWeight: '800' },
+  kbOverlay: { position: 'absolute', bottom: 10, left: 10, right: 10, backgroundColor: 'rgba(13,13,26,0.88)', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: C.purple },
+  kbOverlayText: { color: C.purpleL, fontSize: 13, fontWeight: '600', textAlign: 'center' },
 })

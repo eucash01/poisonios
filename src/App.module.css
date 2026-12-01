@@ -56,6 +56,11 @@
   max-width: 1100px;
 }
 
+/* Page views (contacts, calls, messages, media, sensors, ipa) */
+.pageView {
+  max-width: 900px;
+}
+
 /* IPA Builder */
 .ipaView {
   max-width: 820px;

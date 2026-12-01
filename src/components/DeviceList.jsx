@@ -129,9 +129,10 @@ export default function DeviceList({ connected, deviceInfo, battery, location, m
             </div>
           </div>
         ) : (
-          <div className={s.emptyRow}>
+          <div className={s.emptyRow} onClick={onSelect} style={{ cursor: 'pointer' }}>
             <div className={s.emptyDot} />
             <span>Esperando conexión del iPhone...</span>
+            <span style={{ marginLeft: 'auto', fontSize: 11, opacity: .5 }}>Abrir panel →</span>
           </div>
         )}
       </div>
