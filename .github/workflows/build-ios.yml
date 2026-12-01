@@ -155,19 +155,26 @@ jobs:
             -workspace "$WS" \
             -scheme "$SCHEME" \
             -configuration Release \
-            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Poisonios.xcarchive" \
-            ONLY_ACTIVE_ARCH=NO \
-            SKIP_INSTALL=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_IDENTITY="-" \
             PROVISIONING_PROFILE="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
             2>&1 | tee /tmp/xbuild.log
           BUILD_EXIT=$?
           echo "xcodebuild exit: $BUILD_EXIT"
+          echo "=== Last 30 lines of build log ==="
+          tail -30 /tmp/xbuild.log || true
           exit $BUILD_EXIT
+
+      - name: Inspect archive after build
+        if: always()
+        run: |
+          echo "=== RUNNER_TEMP contents ==="
+          ls -la "$RUNNER_TEMP/" || true
+          echo "=== Archive structure (all files) ==="
+          find "$RUNNER_TEMP/Poisonios.xcarchive" -maxdepth 6 2>/dev/null | head -60 || echo "Archive not found!"
 
       - name: Show build log (last 200 lines)
         if: failure()
