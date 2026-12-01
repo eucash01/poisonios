@@ -67,17 +67,16 @@ jobs:
           xcodebuild -version
 
           echo "=== Patching consteval in all pod headers ==="
-          # Replace all consteval with constexpr in Pods headers.
-          # Xcode 26.6 Clang has stricter consteval enforcement that breaks fmt and others.
-          find ios/Pods -name "*.h" -print0 | xargs -0 grep -l '\bconsteval\b' 2>/dev/null | while read f; do
-            sed -i '' 's/\bconsteval\b/constexpr/g' "$f"
+          # BSD sed on macOS does not support \b — use perl instead
+          grep -r --include="*.h" -l 'consteval' ios/Pods 2>/dev/null | while IFS= read -r f; do
+            perl -i '' -pe 's/consteval/constexpr/g' "$f"
             echo "Patched: $f"
-          done
+          done || true
 
-          # Also delete FMT_HAS_CONSTEVAL lines to prevent fmt enabling consteval paths
+          # Remove FMT_HAS_CONSTEVAL to prevent fmt from enabling consteval paths
           FMT_BASE=$(find ios/Pods/fmt/include -name "base.h" 2>/dev/null | head -1)
           if [ -n "$FMT_BASE" ]; then
-            sed -i '' '/define FMT_HAS_CONSTEVAL/d' "$FMT_BASE"
+            perl -i '' -ne 'print unless /FMT_HAS_CONSTEVAL/' "$FMT_BASE"
             echo "Removed FMT_HAS_CONSTEVAL from: $FMT_BASE"
           fi
 
