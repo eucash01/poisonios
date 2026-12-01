@@ -60,28 +60,93 @@ jobs:
         working-directory: mobile-app/ios
         run: pod install
 
-      - name: Patch all pods — replace consteval with constexpr
+      - name: Patch fmt — fix consteval for Xcode 26
         working-directory: mobile-app
         run: |
           echo "=== Xcode version ==="
           xcodebuild -version
 
-          echo "=== Patching consteval in all pod headers ==="
-          # BSD sed on macOS does not support \b — use perl instead
-          grep -r --include="*.h" -l 'consteval' ios/Pods 2>/dev/null | while IFS= read -r f; do
-            perl -i '' -pe 's/consteval/constexpr/g' "$f"
-            echo "Patched: $f"
-          done || true
+          python3 <<'PYEOF'
+          import os, re, sys
 
-          # Remove FMT_HAS_CONSTEVAL to prevent fmt from enabling consteval paths
-          FMT_BASE=$(find ios/Pods/fmt/include -name "base.h" 2>/dev/null | head -1)
-          if [ -n "$FMT_BASE" ]; then
-            perl -i '' -ne 'print unless /FMT_HAS_CONSTEVAL/' "$FMT_BASE"
-            echo "Removed FMT_HAS_CONSTEVAL from: $FMT_BASE"
-          fi
+          # ── Fix 1: inject #undef __cpp_consteval into fmt-prefix.pch ──────────
+          # xcodebuild passes  -include <pch>  which is processed BEFORE base.h.
+          # Undefining __cpp_consteval here makes base.h fall into the else branch
+          # and set  FMT_CONSTEVAL = constexpr  instead of  consteval.
+          PCH = 'ios/Pods/Target Support Files/fmt/fmt-prefix.pch'
+          if os.path.exists(PCH):
+              with open(PCH, 'r') as f:
+                  content = f.read()
+              patch = (
+                  '\n// Xcode 26 fix: prevent fmt from treating basic_format_string'
+                  ' constructor as consteval\n'
+                  '#ifdef __cpp_consteval\n'
+                  '#undef __cpp_consteval\n'
+                  '#endif\n'
+              )
+              if '__cpp_consteval' not in content:
+                  with open(PCH, 'a') as f:
+                      f.write(patch)
+                  print(f'Patched PCH: {PCH}')
+              else:
+                  print(f'PCH already patched: {PCH}')
+          else:
+              print(f'WARNING: PCH not found at: {PCH}')
+              found = []
+              for root, dirs, files in os.walk('ios/Pods'):
+                  for name in files:
+                      if name.endswith('.pch'):
+                          found.append(os.path.join(root, name))
+              print('Found PCH files:', found[:10])
 
-          echo "=== Available schemes ==="
-          xcodebuild -workspace ios/Poisonios.xcworkspace -list 2>&1 | head -20
+          # ── Fix 2: patch base.h as belt-and-suspenders ───────────────────────
+          # Replace the entire #ifdef __cpp_consteval … #endif block so that
+          # FMT_CONSTEVAL is unconditionally constexpr, regardless of PCH state.
+          base_h = None
+          for root, dirs, files in os.walk('ios/Pods/fmt'):
+              for name in files:
+                  if name == 'base.h':
+                      base_h = os.path.join(root, name)
+                      break
+              if base_h:
+                  break
+
+          if base_h:
+              with open(base_h, 'r') as f:
+                  content = f.read()
+
+              # Targeted multiline replacement of the consteval selection block
+              new_content = re.sub(
+                  r'#\s*ifdef\s+__cpp_consteval\b.*?#\s*endif',
+                  '#  define FMT_CONSTEVAL constexpr',
+                  content,
+                  flags=re.DOTALL
+              )
+
+              if new_content != content:
+                  with open(base_h, 'w') as f:
+                      f.write(new_content)
+                  print(f'Patched base.h (targeted regex): {base_h}')
+              else:
+                  # Fallback: simple string replacement
+                  new_content = content.replace('consteval', 'constexpr')
+                  if new_content != content:
+                      with open(base_h, 'w') as f:
+                          f.write(new_content)
+                      print(f'Patched base.h (simple replace): {base_h}')
+                  else:
+                      print(f'base.h: no consteval found (already clean?)')
+
+              # Verify
+              print('=== base.h consteval lines after patch ===')
+              with open(base_h) as f:
+                  for i, line in enumerate(f, 1):
+                      if 'consteval' in line:
+                          print(f'  L{i}: {line.rstrip()}')
+          else:
+              print('WARNING: base.h not found in ios/Pods/fmt')
+              print('ios/Pods contents:', os.listdir('ios/Pods')[:20])
+          PYEOF
 
       - name: Build unsigned archive
         working-directory: mobile-app
@@ -104,7 +169,18 @@ jobs:
         if: failure()
         run: |
           echo "=== BUILD ERRORS ==="
-          grep -E "error:|BUILD FAILED|ld:" /tmp/xbuild.log 2>/dev/null | head -60 || echo "(no log file)"
+          grep -E "error:|BUILD FAILED|ld:" /tmp/xbuild.log 2>/dev/null | head -60 || echo "(no log)"
+
+      - name: Upload debug artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-debug
+          path: |
+            mobile-app/ios/Pods/fmt/include/fmt/base.h
+            mobile-app/ios/Pods/Target Support Files/fmt/fmt-prefix.pch
+            /tmp/xbuild.log
+          retention-days: 3
 
       - name: Package unsigned IPA
         run: |
