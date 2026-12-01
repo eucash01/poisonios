@@ -9,7 +9,7 @@ concurrency:
 
 jobs:
   build-ios:
-    runs-on: macos-13
+    runs-on: macos-latest
     timeout-minutes: 60
 
     steps:
@@ -28,6 +28,26 @@ jobs:
       - name: Generate native iOS project
         working-directory: mobile-app
         run: npx expo prebuild --platform ios --clean
+
+      - name: Patch Podfile for Xcode 26 C++ compatibility
+        working-directory: mobile-app
+        run: |
+          python3 <<'EOF'
+          import re
+          with open('ios/Podfile', 'r') as f:
+              s = f.read()
+          fix = (
+              '\n  installer.pods_project.targets.each do |t|'
+              '\n    t.build_configurations.each do |c|'
+              '\n      c.build_settings["CLANG_CXX_LANGUAGE_STANDARD"] = "c++17"'
+              '\n    end'
+              '\n  end'
+          )
+          s = re.sub(r'(post_install do \|installer\|)', r'\1' + fix, s, count=1)
+          with open('ios/Podfile', 'w') as f:
+              f.write(s)
+          print('Podfile patched: C++17 override added for all pods')
+          EOF
 
       - name: Cache CocoaPods
         uses: actions/cache@v4
