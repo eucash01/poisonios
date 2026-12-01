@@ -36,9 +36,15 @@ jobs:
           import re
           with open('ios/Podfile', 'r') as f:
               s = f.read()
+          # Xcode 26.6 Clang defines __cpp_consteval in C++17 mode,
+          # causing fmt consteval errors. Undefine it for the fmt pod
+          # to force it into constexpr mode.
           fix = (
               '\n  installer.pods_project.targets.each do |t|'
               '\n    t.build_configurations.each do |c|'
+              '\n      if t.name == "fmt"'
+              '\n        c.build_settings["OTHER_CPLUSPLUSFLAGS"] = "$(inherited) -U__cpp_consteval"'
+              '\n      end'
               '\n      c.build_settings["CLANG_CXX_LANGUAGE_STANDARD"] = "c++17"'
               '\n    end'
               '\n  end'
@@ -46,7 +52,7 @@ jobs:
           s = re.sub(r'(post_install do \|installer\|)', r'\1' + fix, s, count=1)
           with open('ios/Podfile', 'w') as f:
               f.write(s)
-          print('Podfile patched: C++17 override added for all pods')
+          print('Podfile patched: -U__cpp_consteval for fmt pod')
           EOF
 
       - name: Cache CocoaPods
