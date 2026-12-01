@@ -29,6 +29,14 @@ jobs:
         working-directory: mobile-app
         run: npx expo prebuild --platform ios --clean
 
+      - name: Inspect iOS project
+        working-directory: mobile-app/ios
+        run: |
+          echo "=== iOS directory ==="
+          ls -la
+          echo "=== Podfile head ==="
+          head -60 Podfile
+
       - name: Patch Podfile — C++17 and consteval fix
         working-directory: mobile-app
         run: |
@@ -38,10 +46,9 @@ jobs:
           with open('ios/Podfile', 'r') as f:
               content = f.read()
 
-          # Build the post_install hook additions as a Ruby string
           hook = (
               '\n'
-              '  # Fix: C++17 + disable consteval for Xcode 26 compatibility\n'
+              '  # Fix: C++17 + disable consteval for Xcode compatibility\n'
               '  installer.pods_project.targets.each do |target|\n'
               '    target.build_configurations.each do |config|\n'
               '      config.build_settings[\'CLANG_CXX_LANGUAGE_STANDARD\'] = \'c++17\'\n'
@@ -89,22 +96,52 @@ jobs:
         run: |
           WS=$(ls -d *.xcworkspace 2>/dev/null | head -1)
           if [ -z "$WS" ]; then
-            echo "ERROR: No .xcworkspace found in mobile-app/ios/"
+            echo "ERROR: No .xcworkspace found in $(pwd)"
             ls -la
             exit 1
           fi
-          SCHEME="${WS%.xcworkspace}"
+          echo "Found workspace: $WS"
+
+          echo "=== All schemes in workspace ==="
+          xcodebuild -workspace "$WS" -list 2>&1
+
+          # Extract first real scheme (not Pods-related)
+          SCHEME=$(xcodebuild -workspace "$WS" -list 2>/dev/null \
+            | grep -A999 'Schemes:' | grep -v 'Schemes:' | grep -v '^[[:space:]]*$' \
+            | grep -vi pods | head -1 | xargs)
+
+          if [ -z "$SCHEME" ]; then
+            SCHEME="${WS%.xcworkspace}"
+            echo "Fallback: derived scheme from workspace name: $SCHEME"
+          fi
+
+          echo "Using workspace: $WS"
+          echo "Using scheme:    $SCHEME"
           echo "workspace=$WS" >> "$GITHUB_OUTPUT"
-          echo "scheme=$SCHEME"   >> "$GITHUB_OUTPUT"
-          echo "Workspace: $WS"
-          echo "Scheme:    $SCHEME"
-          echo "=== Available schemes ==="
-          xcodebuild -workspace "$WS" -list 2>&1 || true
+          echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
 
       - name: Show Xcode version
         run: |
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || true
+
+      - name: Validate workspace and scheme
+        working-directory: mobile-app/ios
+        env:
+          WS: ${{ steps.detect.outputs.workspace }}
+          SCHEME: ${{ steps.detect.outputs.scheme }}
+        run: |
+          echo "Validating: workspace='$WS'  scheme='$SCHEME'"
+          xcodebuild \
+            -workspace "$WS" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -showBuildSettings 2>&1 | head -40 || {
+            echo "ERROR: showBuildSettings failed — scheme or workspace is invalid!"
+            xcodebuild -workspace "$WS" -list 2>&1
+            exit 1
+          }
 
       - name: Build unsigned archive
         working-directory: mobile-app/ios
@@ -113,28 +150,32 @@ jobs:
           SCHEME: ${{ steps.detect.outputs.scheme }}
         run: |
           set -o pipefail
-          echo "Building: workspace=$WS  scheme=$SCHEME"
+          echo "Building: workspace='$WS'  scheme='$SCHEME'"
           xcodebuild archive \
             -workspace "$WS" \
             -scheme "$SCHEME" \
             -configuration Release \
+            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Poisonios.xcarchive" \
-            CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO \
+            SKIP_INSTALL=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
             PROVISIONING_PROFILE="" \
-            -allowProvisioningUpdates NO \
+            PROVISIONING_PROFILE_SPECIFIER="" \
             2>&1 | tee /tmp/xbuild.log
           BUILD_EXIT=$?
           echo "xcodebuild exit: $BUILD_EXIT"
           exit $BUILD_EXIT
 
-      - name: Show build errors
+      - name: Show build log (last 200 lines)
         if: failure()
         run: |
-          echo "=== BUILD ERRORS ==="
-          grep -E "error:|warning:.*error|BUILD FAILED|ld:" /tmp/xbuild.log 2>/dev/null | head -80 || echo "(no xbuild.log)"
+          echo "=== BUILD LOG (last 200 lines) ==="
+          tail -200 /tmp/xbuild.log 2>/dev/null || echo "(no xbuild.log)"
+          echo "=== ERROR LINES ==="
+          grep -E "^.*error:.*$|BUILD FAILED|ld: error" /tmp/xbuild.log 2>/dev/null | head -60 || true
 
       - name: Upload debug artifacts
         if: always()
@@ -152,7 +193,7 @@ jobs:
           APP_PATH="$RUNNER_TEMP/Poisonios.xcarchive/Products/Applications"
           APP=$(ls "$APP_PATH"/*.app 2>/dev/null | head -1)
           if [ -z "$APP" ]; then
-            echo "ERROR: No .app found in archive"
+            echo "ERROR: No .app found in archive at $APP_PATH"
             ls -la "$APP_PATH" 2>/dev/null || true
             exit 1
           fi
