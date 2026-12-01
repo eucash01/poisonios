@@ -190,13 +190,17 @@ jobs:
 
       - name: Package unsigned IPA
         run: |
-          APP_PATH="$RUNNER_TEMP/Poisonios.xcarchive/Products/Applications"
-          APP=$(ls "$APP_PATH"/*.app 2>/dev/null | head -1)
+          echo "=== Archive structure ==="
+          find "$RUNNER_TEMP/Poisonios.xcarchive" -maxdepth 4 -type d | head -30
+
+          # Find .app anywhere inside the archive (supports any install path)
+          APP=$(find "$RUNNER_TEMP/Poisonios.xcarchive" -name "*.app" -maxdepth 6 | grep -v dSYM | head -1)
           if [ -z "$APP" ]; then
-            echo "ERROR: No .app found in archive at $APP_PATH"
-            ls -la "$APP_PATH" 2>/dev/null || true
+            echo "ERROR: No .app found in archive"
+            find "$RUNNER_TEMP/Poisonios.xcarchive" -maxdepth 6 | head -50
             exit 1
           fi
+          echo "Found .app: $APP"
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -r "$APP" "$RUNNER_TEMP/Payload/"
           cd "$RUNNER_TEMP"
